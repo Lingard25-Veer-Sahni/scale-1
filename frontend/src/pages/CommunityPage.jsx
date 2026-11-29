@@ -30,6 +30,13 @@ export default function CommunityPage() {
 
   const selected = groups.find((g) => g.id === openId) || null;
 
+  // Total students taught across every school/NGO block. Derived from `groups`,
+  // so adding, editing or deleting a block updates it with no extra bookkeeping.
+  const totalStudents = groups.reduce(
+    (n, g) => n + (Number.isFinite(Number(g.attendance_count)) ? Number(g.attendance_count) : 0),
+    0
+  );
+
   const patch = async (id, fields) => {
     setGroups((gs) => gs.map((g) => (g.id === id ? { ...g, ...fields } : g)));
     try { await communityApi.update(id, fields); } catch { toast.error("Update failed."); }
@@ -90,6 +97,17 @@ export default function CommunityPage() {
             multiline
             className="mt-6 max-w-2xl text-white/80 leading-relaxed block"
           />
+
+          {!loading && groups.length > 0 && (
+            <div className="mt-8 flex items-baseline gap-3" data-testid="community-total-students">
+              <span className="font-serif font-black text-5xl md:text-6xl text-white leading-none tabular-nums">
+                {totalStudents.toLocaleString("en-IN")}
+              </span>
+              <span className="eyebrow-gold">
+                {totalStudents === 1 ? "Student taught" : "Students taught"}
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
