@@ -1466,11 +1466,11 @@ function applyData(su, pr, ne, gr, me) {
   }
 }
 
-// Live data source: the Cloudflare data worker (scale-startup-data.y84ikt.workers.dev)
+// Live data source: the Cloudflare data worker (scale-startup-data.scale-national.workers.dev)
 // refreshes data/*.json on a 4x/day schedule and serves them from KV. We try it
 // first with a short timeout and fall back to the static files bundled with the
 // site, so the page still works if the worker is unreachable.
-const DATA_WORKER = "https://scale-startup-data.y84ikt.workers.dev";
+const DATA_WORKER = "https://scale-startup-data.scale-national.workers.dev";
 
 /* Trust the server's clock, not the device's. Every worker response carries a
  * Date header, so the first successful data fetch gives us the offset for free

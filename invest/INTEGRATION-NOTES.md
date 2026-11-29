@@ -21,7 +21,7 @@ is not part of the live system.
 ## Live system today
 
 - Frontend: https://scale-startup-preview.onrender.com
-- Backend API: https://scale-startup-data.y84ikt.workers.dev
+- Backend API: https://scale-startup-data.scale-national.workers.dev
   (Cloudflare Worker + KV + Durable Object; refreshes startup data, news and
   listing checks from public RSS/NSE/BSE sources four times a day.)
 
@@ -47,7 +47,7 @@ Steps for whoever controls the main site's hosting, in this order:
    path-based rule.
 3. The backend needs no change and no credentials: `site/assets/app.js`
    calls the live worker at
-   `const DATA_WORKER = "https://scale-startup-data.y84ikt.workers.dev"`
+   `const DATA_WORKER = "https://scale-startup-data.scale-national.workers.dev"`
    and the worker allows cross-origin calls from any site.
 
 ## Self-hosting the backend later (optional)

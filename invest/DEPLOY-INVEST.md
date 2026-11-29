@@ -58,7 +58,7 @@ The site itself is at `frontend/public/invest/`, which holds only `index.html`,
 `assets/` and `data/`.
 
 The live data comes from a Cloudflare Worker that already runs at
-`scale-startup-data.y84ikt.workers.dev`. You do not need to deploy or configure
+`scale-startup-data.scale-national.workers.dev`. You do not need to deploy or configure
 anything for it. Verified working on 14 November 2026: it answered in about one
 second with data refreshed the same morning, tracking 33 startups. The JSON
 files in `frontend/public/invest/data/` are offline fallbacks used only if the

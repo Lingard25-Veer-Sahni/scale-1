@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scale-startup-data",
+  "main": "data-worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "kv_namespaces": [
+    { "binding": "SCALE_DATA", "id": "a72a460903574009a2ccbb0473610abd" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "PORTFOLIO_STORE", "class_name": "PortfolioStore" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PortfolioStore"] }
+  ],
+  "triggers": {
+    "crons": ["0 */6 * * *"]
+  }
+}

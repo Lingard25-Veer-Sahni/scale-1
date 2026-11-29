@@ -16,7 +16,7 @@ The universe rules (who counts as an Indian unlisted startup, when a company is 
 ## How it updates itself
 
 The live preview is kept current by the **Cloudflare data worker** (`worker/data-worker.js`,
-deployed as `scale-startup-data.y84ikt.workers.dev`). It runs on a cron trigger four times a
+deployed as `scale-startup-data.scale-national.workers.dev`). It runs on a cron trigger four times a
 day (00:15/06:15/12:15/18:15 UTC), pulls startup news from the RSS feeds, checks the NSE
 listed-company master, NSE SME list and BSE daily bhavcopy, and serves the refreshed
 `data/*.json` from KV storage. The site's front-end fetches data from the worker first and
