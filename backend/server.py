@@ -20,7 +20,7 @@ from datetime import datetime, timezone, timedelta
 
 from email_service import send_email, notify_admin
 from storage_service import init_storage, put_object, get_object, build_upload_path
-from certificate_service import generate_certificate, has_template as has_certificate_template
+from certificate_service import generate_certificate, assets_ready as certificate_assets_ready
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -1746,15 +1746,22 @@ async def get_certificate(slug: str, learner: dict = Depends(get_current_learner
     if not enr or not enr.get("completed_at"):
         raise HTTPException(status_code=403, detail="Certificate not yet unlocked — pass every lesson's quiz (60%+) first.")
 
-    # Each course needs its own artwork, because the course name is baked
-    # into the template. Without one we must refuse rather than hand out
-    # another course's certificate.
-    if not has_certificate_template(slug):
-        raise HTTPException(status_code=501, detail="Certificate template not configured for this course yet.")
+    # The certificate is drawn from the course row now, not from per-course
+    # artwork, so any published course can issue one. The only way this fails
+    # is a deployment missing backend/assets/, which is a server fault, not
+    # something the learner did.
+    if not certificate_assets_ready():
+        raise HTTPException(status_code=500, detail="Certificate assets are missing on the server.")
 
     completed_dt = datetime.fromisoformat(enr["completed_at"].replace("Z", "+00:00"))
     date_str = completed_dt.strftime("%d %B %Y")
-    pdf_bytes = generate_certificate(slug, learner["name"], date_str)
+    pdf_bytes = generate_certificate(
+        slug,
+        learner["name"],
+        date_str,
+        course_title=course.get("title") or "",
+        course_order=course.get("order", 1),
+    )
     # Name the file per course, so a learner who finishes more than one does
     # not end up with "SCALE-Certificate-Name.pdf" and "...(1).pdf" and no way
     # to tell them apart. Matches the "SCALE Course N" wording on the artwork.
