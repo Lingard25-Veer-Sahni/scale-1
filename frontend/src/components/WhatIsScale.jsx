@@ -28,7 +28,8 @@ export default function WhatIsScale() {
           <div className="lg:col-span-5 reveal">
             <div className="eyebrow">What is SCALE</div>
             <h2 className="font-serif font-black text-3xl md:text-5xl leading-[1.1]">
-              India's first serious national platform for high school business talent.
+              India's first serious national platform for high school{" "}
+              <span className="accent-gold on-light">business talent.</span>
             </h2>
           </div>
           <div className="lg:col-span-7 reveal">
@@ -43,7 +44,7 @@ export default function WhatIsScale() {
 
             <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-3">
               {fields.map((f, i) => (
-                <div key={i} className="bg-white border border-black/10 p-4">
+                <div key={i} className="glow-card p-4 reveal">
                   <div className="text-[10px] tracking-[0.28em] uppercase text-[var(--scale-crimson)] font-bold">Field 0{i + 1}</div>
                   <div className="font-serif font-bold mt-1 text-lg">{f}</div>
                 </div>
@@ -71,7 +72,7 @@ export default function WhatIsScale() {
                     <Trash2 size={10} />
                   </button>
                 )}
-                <div className="text-[var(--scale-crimson)] font-serif font-black text-3xl mb-3">0{i + 1}</div>
+                <div className="num-node num-node-light mb-4">0{i + 1}</div>
                 <Editable
                   as="h3"
                   value={item.title}

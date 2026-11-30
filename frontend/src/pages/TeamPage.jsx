@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { teamApi, uploadsApi } from "../lib/api";
 import Editable from "../components/Editable";
+import { goldAccent } from "../lib/accent";
 import SafeImage from "../components/SafeImage";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Plus, Trash2, Upload } from "lucide-react";
@@ -67,6 +68,7 @@ export default function TeamPage() {
             value={content?.team_headline}
             multiline
             className="font-serif font-black text-4xl md:text-6xl text-white leading-[1.05] block mt-2"
+            renderValue={(txt) => goldAccent(txt, 2)}
           />
           <Editable
             as="p"
@@ -81,7 +83,9 @@ export default function TeamPage() {
       <section className="py-14 md:py-20">
         <div className="max-container">
           <div className="flex items-center justify-between flex-wrap gap-4 mb-8">
-            <h2 className="font-serif font-black text-2xl md:text-3xl">The Team</h2>
+            <h2 className="font-serif font-black text-2xl md:text-3xl">
+              The <span className="accent-gold on-light">Team</span>
+            </h2>
             {editing && (
               <button onClick={addMember} className="btn-outline-dark text-xs" data-testid="add-team-member">
                 <Plus size={14} /> Add member
@@ -92,7 +96,7 @@ export default function TeamPage() {
           {loading ? (
             <div className="text-black/50">Loading…</div>
           ) : members.length === 0 ? (
-            <div className="text-black/50 border border-dashed border-black/15 p-10 text-center">
+            <div className="text-black/50 border border-dashed border-black/15 rounded-2xl p-10 text-center">
               No team members added yet.
             </div>
           ) : (
@@ -100,7 +104,7 @@ export default function TeamPage() {
               {members.map((m) => (
                 <div
                   key={m.id}
-                  className="relative border border-black/15 bg-white cursor-pointer hover:border-[var(--scale-crimson)] transition-colors"
+                  className="glow-card relative overflow-hidden p-0 cursor-pointer reveal"
                   data-testid={`team-card-${m.id}`}
                   onClick={() => setOpenId(m.id)}
                 >
@@ -113,7 +117,7 @@ export default function TeamPage() {
                       <Trash2 size={12} />
                     </button>
                   )}
-                  <div className="aspect-square bg-black/5 overflow-hidden">
+                  <div className="aspect-square bg-black/5 overflow-hidden rounded-t-[17px]">
                     <SafeImage src={m.image_url} alt={m.name} className="w-full h-full object-cover" />
                   </div>
                   <div className="p-4">

@@ -17,7 +17,7 @@ export default function FieldsStrip() {
         {fields.map((f, i) => (
           <div
             key={i}
-            className="crimson-top px-5 py-8 md:py-10 border-r border-black/5 last:border-r-0 reveal"
+            className="field-tile crimson-top px-5 py-8 md:py-10 border-r border-black/5 last:border-r-0 reveal"
             data-testid={`field-${i}`}
           >
             <div className="text-[10px] tracking-[0.28em] uppercase text-[var(--scale-crimson)] font-bold mb-2">0{i + 1}</div>

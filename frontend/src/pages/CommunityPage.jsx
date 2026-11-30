@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { communityApi, uploadsApi } from "../lib/api";
 import Editable from "../components/Editable";
+import { goldAccent } from "../lib/accent";
 import SafeImage from "../components/SafeImage";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Slider } from "../components/ui/slider";
@@ -136,6 +137,7 @@ export default function CommunityPage() {
             value={content?.community_headline}
             multiline
             className="font-serif font-black text-4xl md:text-6xl text-white leading-[1.05] block mt-2"
+            renderValue={(txt) => goldAccent(txt, 2)}
           />
           <Editable
             as="p"
@@ -161,7 +163,9 @@ export default function CommunityPage() {
       <section className="py-14 md:py-20">
         <div className="max-container">
           <div className="flex items-center justify-between flex-wrap gap-4 mb-8">
-            <h2 className="font-serif font-black text-2xl md:text-3xl">Schools &amp; NGOs</h2>
+            <h2 className="font-serif font-black text-2xl md:text-3xl">
+              Schools &amp; <span className="accent-gold on-light">NGOs</span>
+            </h2>
             {editing && (
               <button onClick={addGroup} className="btn-outline-dark text-xs" data-testid="add-community-group">
                 <Plus size={14} /> Add school / NGO
@@ -172,7 +176,7 @@ export default function CommunityPage() {
           {loading ? (
             <div className="text-black/50">Loading…</div>
           ) : groups.length === 0 ? (
-            <div className="text-black/50 border border-dashed border-black/15 p-10 text-center">
+            <div className="text-black/50 border border-dashed border-black/15 rounded-2xl p-10 text-center">
               No schools or NGOs added yet.
             </div>
           ) : (
@@ -180,7 +184,7 @@ export default function CommunityPage() {
               {groups.map((g) => (
                 <div
                   key={g.id}
-                  className="relative border border-black/15 bg-white cursor-pointer hover:border-[var(--scale-crimson)] transition-colors"
+                  className="glow-card relative overflow-hidden p-0 cursor-pointer reveal"
                   data-testid={`community-card-${g.id}`}
                   onClick={() => setOpenId(g.id)}
                 >
@@ -193,7 +197,7 @@ export default function CommunityPage() {
                       <Trash2 size={12} />
                     </button>
                   )}
-                  <div className="aspect-[4/3] bg-black/5 overflow-hidden">
+                  <div className="aspect-[4/3] bg-black/5 overflow-hidden rounded-t-[17px]">
                     <SafeImage src={g.image_url} alt={g.name} className="w-full h-full object-cover" />
                   </div>
                   <div className="p-4">
@@ -202,9 +206,9 @@ export default function CommunityPage() {
                     </div>
                     <h3 className="font-serif font-black text-lg mb-2" data-testid={`community-name-${g.id}`}>{g.name || "Untitled"}</h3>
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span className="bg-[var(--scale-cream)] px-2 py-1 flex items-center gap-1"><Users size={11} /> {g.attendance_count || 0}</span>
-                      {g.subject && <span className="bg-[var(--scale-cream)] px-2 py-1 flex items-center gap-1"><BookOpen size={11} /> {g.subject}</span>}
-                      {g.mentor_name && <span className="bg-[var(--scale-cream)] px-2 py-1 flex items-center gap-1"><User size={11} /> {g.mentor_name}</span>}
+                      <span className="bg-[var(--scale-cream)] rounded-full px-2.5 py-1 flex items-center gap-1"><Users size={11} /> {g.attendance_count || 0}</span>
+                      {g.subject && <span className="bg-[var(--scale-cream)] rounded-full px-2.5 py-1 flex items-center gap-1"><BookOpen size={11} /> {g.subject}</span>}
+                      {g.mentor_name && <span className="bg-[var(--scale-cream)] rounded-full px-2.5 py-1 flex items-center gap-1"><User size={11} /> {g.mentor_name}</span>}
                     </div>
                   </div>
                 </div>

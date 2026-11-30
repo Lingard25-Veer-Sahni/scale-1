@@ -112,7 +112,7 @@ export default function CourseLearnPage() {
         <div className="max-container py-8 md:py-12 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8">
           <aside className="lg:sticky lg:top-24 h-fit">
             {allPassed && (
-              <div className="mb-4 p-4 border-2 border-[var(--scale-gold)] bg-white" data-testid="certificate-ready">
+              <div className="mb-4 p-4 rounded-xl border-2 border-[var(--scale-gold)] bg-white shadow-[0_0_30px_-12px_rgba(239,174,42,0.8)]" data-testid="certificate-ready">
                 <div className="flex items-center gap-2 font-bold text-sm mb-2">
                   <Award size={16} className="text-[var(--scale-gold)]" /> Certificate unlocked!
                 </div>
@@ -121,7 +121,7 @@ export default function CourseLearnPage() {
                 </Button>
               </div>
             )}
-            <div className="border border-black/15 bg-white">
+            <div className="border border-black/15 rounded-2xl bg-white overflow-hidden">
               {lessons.map((l, i) => {
                 const p = progress[l.id];
                 return (
@@ -212,7 +212,7 @@ function LessonView({ lesson, progress, onPassed, onNext, hasNext }) {
   };
 
   return (
-    <div className="border border-black/15 bg-white p-6 md:p-8" data-testid={`lesson-view-${lesson.order}`}>
+    <div className="border border-black/15 rounded-2xl bg-white p-6 md:p-8" data-testid={`lesson-view-${lesson.order}`}>
       <div className="text-[10px] uppercase tracking-wider text-black/40 mb-1">Lesson {lesson.order}</div>
       <h1 className="font-serif font-black text-2xl md:text-3xl mb-5">{lesson.title}</h1>
 

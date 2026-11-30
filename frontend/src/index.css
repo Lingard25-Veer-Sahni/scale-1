@@ -40,6 +40,19 @@
         --scale-black: #0F0F0F;
         --scale-gold: #C9931A;
         --scale-goldlight: #F5C842;
+
+        /* Carousel visual language.
+           Taken off the SCALE deck: a near-black maroon at the edges, a
+           warmer maroon lifted behind the middle, a brighter working gold
+           than the brand token (which is dark enough to disappear against
+           maroon), and the dot that makes the printed texture. These are
+           presentation-only — the six brand tokens above stay exactly as the
+           admin can set them. */
+        --scl-maroon-deep: #2A0510;
+        --scl-maroon-lift: #6B1326;
+        --scl-gold-bright: #EFAE2A;
+        --scl-dot: rgba(255,255,255,0.055);
+        --scl-glow: rgba(239,174,42,0.55);
     }
 }
 
@@ -69,8 +82,31 @@
     0% { opacity: 0; transform: translateY(14px); }
     100% { opacity: 1; transform: translateY(0); }
 }
+
+/* Once src/lib/reveal.js is running it puts `js-reveal` on <html> and takes
+   over: elements wait, hidden, until they are scrolled into view instead of
+   all playing at mount. The class gate matters — if the bundle never runs,
+   none of this applies and the plain mount animation above still shows the
+   content. Nothing is ever hidden by CSS alone. */
+html.js-reveal .reveal {
+    animation: none;
+    opacity: 0;
+    transform: translateY(26px);
+    will-change: opacity, transform;
+}
+html.js-reveal .reveal.is-in {
+    animation: scl-fade-up 0.85s cubic-bezier(.16,.84,.34,1) both;
+    will-change: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .reveal { animation: none; }
+    .reveal,
+    html.js-reveal .reveal,
+    html.js-reveal .reveal.is-in {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
 }
 
 /* Gold border accent */
@@ -85,31 +121,38 @@
     border-top: 3px solid var(--scale-crimson);
 }
 
-/* Pillar card */
+/* Pillar card — the deck's rounded panel: a slightly darker maroon than the
+   field it sits on, a thin warm border, and a gold wash that lights up from
+   the bottom on hover. */
 .pillar-card {
-    background: transparent;
+    background: rgba(26,4,12,0.42);
     color: #fff;
     padding: 2rem 1.5rem;
-    border: 1px solid rgba(255,255,255,0.12);
-    transition: border-color 0.35s ease, transform 0.35s ease, background 0.35s ease;
+    border: 1px solid rgba(239,174,42,0.22);
+    border-radius: 20px;
+    transition: border-color .4s ease, transform .4s cubic-bezier(.16,.84,.34,1),
+                background .4s ease, box-shadow .4s ease;
     position: relative;
     overflow: hidden;
+    backdrop-filter: blur(2px);
 }
 .pillar-card::after {
     content: '';
     position: absolute;
     left: 0; right: 0; bottom: 0;
-    height: 3px;
-    background: var(--scale-gold);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.4s ease;
+    height: 60%;
+    background: linear-gradient(to top, rgba(239,174,42,0.16), transparent);
+    opacity: 0;
+    transition: opacity .45s ease;
+    pointer-events: none;
 }
 .pillar-card:hover {
-    background: rgba(255,255,255,0.03);
-    transform: translateY(-4px);
+    background: rgba(40,6,18,0.55);
+    border-color: rgba(239,174,42,0.6);
+    transform: translateY(-6px);
+    box-shadow: 0 18px 44px -18px rgba(0,0,0,0.75), 0 0 36px -12px var(--scl-glow);
 }
-.pillar-card:hover::after { transform: scaleX(1); }
+.pillar-card:hover::after { opacity: 1; }
 
 /* Serious button variants */
 .btn-crimson {
@@ -145,43 +188,102 @@
 }
 .btn-outline-dark:hover { background: var(--scale-black); color: #fff; }
 .btn-gold {
-    background: var(--scale-gold);
-    color: var(--scale-black);
+    background: linear-gradient(135deg, var(--scl-gold-bright), var(--scale-gold) 60%, #B9820F);
+    color: #2A0510;
     padding: 0.8rem 1.6rem;
     font-weight: 700;
     letter-spacing: 0.02em;
-    transition: background 0.25s ease, transform 0.25s ease;
+    border-radius: 999px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(245,200,66,0.35), 0 10px 30px -12px var(--scl-glow);
+    transition: box-shadow .3s ease, transform .3s cubic-bezier(.16,.84,.34,1), filter .3s ease;
     display: inline-flex; align-items: center; gap: 0.5rem;
 }
-.btn-gold:hover { background: var(--scale-goldlight); transform: translateY(-1px); }
+/* A light sweeps across the face on hover, the way the gold elements in the
+   deck catch the light. */
+.btn-gold::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0; left: -60%;
+    width: 45%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent);
+    transform: skewX(-18deg);
+    transition: left .55s cubic-bezier(.16,.84,.34,1);
+    pointer-events: none;
+}
+.btn-gold:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+    box-shadow: 0 0 0 1px rgba(245,200,66,0.6), 0 16px 40px -12px var(--scl-glow);
+}
+.btn-gold:hover::before { left: 120%; }
+.btn-gold > * { position: relative; z-index: 1; }
 
-/* Subtle grain for dark red sections */
+@media (prefers-reduced-motion: reduce) {
+    .btn-gold::before { display: none; }
+    .btn-gold:hover { transform: none; }
+}
+
+/* Dark red sections — the carousel's maroon field.
+   The deck never uses a flat fill: it is a deep maroon lifted by a wide glow
+   behind the centre of the slide, with a widely-spaced dot grid over the top.
+   The old 3px grain read as noise at that size; at 34px the dots read as a
+   deliberate texture, which is what makes the slides look printed. */
 .dark-red-section {
-    background: var(--scale-darkred);
+    background:
+        radial-gradient(1100px 560px at 50% 36%, var(--scl-maroon-lift), transparent 70%),
+        linear-gradient(170deg, var(--scl-maroon-deep) 0%, var(--scale-darkred) 55%, var(--scl-maroon-deep) 100%);
     color: #fff;
     position: relative;
+    overflow: hidden;
 }
 .dark-red-section::before {
     content: '';
     position: absolute; inset: 0;
-    background-image:
-        radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px);
-    background-size: 3px 3px;
+    background-image: radial-gradient(var(--scl-dot) 1.5px, transparent 1.5px);
+    background-size: 34px 34px;
     pointer-events: none;
-    opacity: 0.6;
+    opacity: 1;
 }
-.crimson-section { background: var(--scale-crimson); color: #fff; }
+.crimson-section {
+    background:
+        radial-gradient(900px 420px at 50% 50%, rgba(245,200,66,0.10), transparent 70%),
+        linear-gradient(135deg, #8E0C1A 0%, var(--scale-crimson) 45%, #7A0A17 100%);
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+}
+.crimson-section::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,0.07) 1.5px, transparent 1.5px);
+    background-size: 34px 34px;
+    pointer-events: none;
+}
+/* Standalone dot field for any dark panel that is not one of the two above. */
+.dot-field { position: relative; overflow: hidden; }
+.dot-field::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: radial-gradient(var(--scl-dot) 1.5px, transparent 1.5px);
+    background-size: 34px 34px;
+    pointer-events: none;
+}
 
-/* Label badge */
+/* Label badge — the deck's gold chip, lit from inside. */
 .label-badge {
     display: inline-block;
     font-size: 0.7rem;
     letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--scale-goldlight);
-    border: 1px solid var(--scale-goldlight);
-    padding: 0.35rem 0.7rem;
+    border: 1px solid rgba(245,200,66,0.45);
+    border-radius: 999px;
+    background: rgba(239,174,42,0.08);
+    padding: 0.4rem 0.95rem;
     font-weight: 600;
+    box-shadow: 0 0 24px -8px var(--scl-glow), inset 0 0 18px -10px var(--scl-glow);
 }
 
 /* Section heading */
@@ -198,7 +300,10 @@
     letter-spacing: 0.28em;
     text-transform: uppercase;
     font-weight: 700;
-    color: var(--scale-gold);
+    /* The brand gold is dark enough to sink into maroon; on the deck these
+       labels sit a shade brighter and glow very slightly. */
+    color: var(--scl-gold-bright);
+    text-shadow: 0 0 22px rgba(239,174,42,0.45);
     margin-bottom: 0.75rem;
 }
 
@@ -257,4 +362,316 @@
     height: 3px;
     background: var(--scale-gold);
     display: inline-block;
+}
+
+/* ==========================================================================
+   Carousel visual language
+   --------------------------------------------------------------------------
+   Everything below exists to bring the site into line with the SCALE deck:
+   the gold italic accent at the end of a headline, the glowing dotted track,
+   the numbered nodes, the lit panels. Each piece is additive — no existing
+   class changes meaning, so every page picks up the look without its markup
+   being rewritten.
+   ========================================================================== */
+
+/* --- The gold italic accent ------------------------------------------------
+   "Read the case." — white serif, then the last beat in gold italic. */
+.accent-gold {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-style: italic;
+    color: var(--scl-gold-bright);
+    text-shadow: 0 0 40px rgba(239,174,42,0.35);
+}
+/* On cream, gold is the wrong tool: the brand gold only reaches about 2.6:1
+   against #FAF8F5, so an accent set in it reads as faded rather than
+   emphasised. This is the same gold taken down to a bronze that clears the
+   3:1 large-text threshold comfortably, and it keeps the warm family. */
+.on-light .accent-gold,
+.accent-gold.on-light {
+    color: #8A5E0C;
+    text-shadow: none;
+}
+
+/* --- Headline words rising into place ------------------------------------- */
+.word-rise {
+    display: inline-block;
+    animation: scl-word-rise 0.75s cubic-bezier(.16,.84,.34,1) both;
+}
+@keyframes scl-word-rise {
+    0%   { opacity: 0; transform: translateY(0.45em) rotate(1.5deg); }
+    100% { opacity: 1; transform: translateY(0) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .word-rise { animation: none; }
+}
+
+/* --- Numbered node, inline ------------------------------------------------- */
+.num-node {
+    display: inline-grid;
+    place-items: center;
+    width: 40px; height: 40px;
+    border-radius: 999px;
+    border: 1px solid rgba(239,174,42,0.55);
+    background: rgba(239,174,42,0.08);
+    color: var(--scl-gold-bright);
+    font-family: 'Playfair Display', Georgia, serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    box-shadow: 0 0 22px -8px var(--scl-glow);
+    transition: background .35s ease, box-shadow .35s ease, color .35s ease;
+    flex: none;
+}
+.pillar-card:hover .num-node,
+.glow-card:hover .num-node {
+    background: var(--scl-gold-bright);
+    color: #4A0008;
+    box-shadow: 0 0 30px -4px var(--scl-glow);
+}
+
+/* --- Lit panel on a light background --------------------------------------- */
+.glow-card {
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 18px;
+    padding: 1.5rem;
+    position: relative;
+    transition: transform .4s cubic-bezier(.16,.84,.34,1), box-shadow .4s ease, border-color .4s ease;
+}
+.glow-card:hover {
+    transform: translateY(-5px);
+    border-color: rgba(201,147,26,0.5);
+    box-shadow: 0 20px 44px -22px rgba(74,0,8,0.45);
+}
+
+/* --- Slide corner markers --------------------------------------------------
+   The "SCALE  ·  3/6" rails that frame every slide. Used as a section rail. */
+.slide-rail {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.45);
+}
+.slide-rail .rail-index { color: var(--scl-gold-bright); letter-spacing: 0.3em; }
+
+/* --- Shared button shape ---------------------------------------------------
+   Pill-shaped to echo the deck's circular nodes and chips. */
+.btn-crimson, .btn-outline-light, .btn-outline-dark { border-radius: 999px; }
+.btn-crimson {
+    box-shadow: 0 10px 28px -14px rgba(176,16,32,0.9);
+}
+.btn-crimson:hover {
+    box-shadow: 0 16px 36px -14px rgba(176,16,32,0.9);
+}
+.btn-outline-light:hover, .btn-outline-dark:hover { transform: translateY(-2px); }
+
+/* --- Gold hairline rule ----------------------------------------------------- */
+.hr-gold {
+    background: linear-gradient(90deg, var(--scl-gold-bright), rgba(239,174,42,0));
+    box-shadow: 0 0 14px -2px var(--scl-glow);
+}
+
+/* --- Field / stat tiles ------------------------------------------------------ */
+.field-tile {
+    position: relative;
+    overflow: hidden;
+    transition: background .35s ease, transform .35s cubic-bezier(.16,.84,.34,1);
+}
+.field-tile::after {
+    content: '';
+    /* -3px so it sits exactly over the static crimson rule the tile already
+       carries, rather than stacking a second bar underneath it. */
+    position: absolute; left: 0; right: 0; top: -3px;
+    height: 3px;
+    background: linear-gradient(90deg, var(--scale-crimson), var(--scl-gold-bright));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .45s cubic-bezier(.16,.84,.34,1);
+}
+.field-tile:hover { background: #fff; transform: translateY(-3px); }
+.field-tile:hover::after { transform: scaleX(1); }
+
+/* Numbered node on a cream background. */
+.num-node-light {
+    border-color: rgba(176,16,32,0.35);
+    background: rgba(176,16,32,0.06);
+    color: var(--scale-crimson);
+    box-shadow: 0 0 22px -10px rgba(176,16,32,0.7);
+}
+
+/* ==========================================================================
+   The track as the scrollbar
+   --------------------------------------------------------------------------
+   The deck's dotted road, turned on its end and run down the right-hand
+   margin, bending gently as it goes. Geometry lives in ScrollTrack.jsx —
+   everything here is paint. Decorative only; the browser's own scrolling is
+   untouched.
+   ========================================================================== */
+.scroll-track {
+    position: fixed;
+    right: 18px;
+    top: 92px;
+    width: 40px;
+    z-index: 40;
+    pointer-events: none;
+}
+.scroll-track.is-idle { display: none; }
+.scroll-track svg { display: block; overflow: visible; }
+
+/* The road ahead. */
+.st-dot {
+    fill: rgba(239,174,42,0.24);
+    transition: fill 0.35s ease;
+}
+/* The road behind. */
+.st-dot.is-lit {
+    fill: var(--scl-gold-bright);
+    filter: drop-shadow(0 0 4px rgba(239,174,42,0.8));
+}
+
+/* A stop for each section. */
+.st-stop {
+    fill: rgba(42,5,16,0.92);
+    stroke: rgba(239,174,42,0.5);
+    stroke-width: 1;
+    transition: fill 0.35s ease, stroke 0.35s ease;
+}
+.st-stop.is-passed {
+    fill: var(--scl-gold-bright);
+    stroke: var(--scl-gold-bright);
+    filter: drop-shadow(0 0 8px rgba(239,174,42,0.7));
+}
+
+/* The node you are riding, which sits on the road wherever it has bent to. */
+.st-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 34px; height: 34px;
+    display: grid; place-items: center;
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 30%, #F7C94B, var(--scl-gold-bright) 55%, #C88A0D);
+    color: #3A0008;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-weight: 900;
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    box-shadow:
+        0 0 0 6px rgba(239,174,42,0.12),
+        0 0 20px 4px rgba(239,174,42,0.45);
+    transition: left 0.14s linear, top 0.14s linear;
+}
+
+/* "03 / 07", the way the carousel numbers its slides. */
+.st-count {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    margin-top: 16px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.56rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: rgba(239,174,42,0.75);
+}
+.st-count i { font-style: normal; opacity: 0.45; }
+
+/* Over a cream band the dim dots and the counter need more weight than they
+   do over maroon. ScrollTrack measures what is actually painted behind the
+   node and sets this. */
+.scroll-track.on-light .st-dot:not(.is-lit) { fill: rgba(176,16,32,0.26); }
+.scroll-track.on-light .st-dot.is-lit { fill: #B07B0C; filter: none; }
+.scroll-track.on-light .st-stop:not(.is-passed) { fill: #FAF8F5; stroke: rgba(176,16,32,0.45); }
+.scroll-track.on-light .st-stop.is-passed { fill: #B07B0C; stroke: #B07B0C; filter: none; }
+.scroll-track.on-light .st-count { color: rgba(122,10,23,0.8); }
+
+@media (max-width: 1100px) {
+    .scroll-track { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .st-node { transition: none; }
+}
+
+/* Rounding the remaining square panels, so nothing on a sub-page reads as a
+   leftover from before. Shape only — colours and spacing are untouched. */
+.price-card { border-radius: 18px; }
+.price-card.active { box-shadow: 0 0 0 3px rgba(176,16,32,0.15), 0 18px 44px -26px rgba(176,16,32,0.6); }
+.scholarship-box { border-radius: 0 16px 16px 0; }
+
+/* --- Deck panel --------------------------------------------------------------
+   The lit maroon card from the invite slide, for a block of facts that needs
+   to stand away from the body copy on a cream page. */
+.deck-panel {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: 1.5rem 1.6rem;
+    color: #fff;
+    border: 1px solid rgba(239,174,42,0.26);
+    background:
+        radial-gradient(520px 260px at 20% 0%, rgba(107,19,38,0.95), transparent 70%),
+        linear-gradient(140deg, #3A0810 0%, var(--scale-darkred) 55%, #2A0510 100%);
+    box-shadow: 0 24px 60px -34px rgba(74,0,8,0.8);
+}
+.deck-panel::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: radial-gradient(var(--scl-dot) 1.5px, transparent 1.5px);
+    background-size: 34px 34px;
+    pointer-events: none;
+}
+.deck-panel > * { position: relative; }
+/* A warmer edge for the panel that carries the money. */
+.deck-panel-gold {
+    border-color: rgba(239,174,42,0.5);
+    box-shadow: 0 24px 60px -34px rgba(74,0,8,0.8), 0 0 40px -18px var(--scl-glow);
+}
+
+/* --- Prize rows -------------------------------------------------------------
+   One line per prize, figures aligned right so they can be compared at a
+   glance instead of read as a paragraph. */
+.prize-rows { display: grid; gap: 0.1rem; }
+.prize-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+.prize-row:last-child { border-bottom: 0; }
+.prize-dot {
+    width: 6px; height: 6px;
+    border-radius: 999px;
+    background: var(--scl-gold-bright);
+    box-shadow: 0 0 10px 1px var(--scl-glow);
+    flex: none;
+    transform: translateY(-2px);
+}
+.prize-label {
+    font-size: 0.78rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: rgba(255,255,255,0.62);
+}
+.prize-amount {
+    margin-left: auto;
+    text-align: right;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-weight: 900;
+    font-size: 1.25rem;
+    color: var(--scl-gold-bright);
+    text-shadow: 0 0 26px rgba(239,174,42,0.35);
+}
+/* A prize line with no "label: amount" shape keeps the whole sentence in the
+   label slot, so it must be allowed to read as a sentence. */
+.prize-label.is-sentence {
+    text-transform: none;
+    letter-spacing: 0.01em;
+    font-size: 0.95rem;
+    font-weight: 400;
+    color: rgba(255,255,255,0.85);
 }

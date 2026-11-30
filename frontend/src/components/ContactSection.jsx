@@ -3,6 +3,7 @@ import { useApp } from "../context/AppContext";
 import { toast } from "sonner";
 import { formsApi } from "../lib/api";
 import Editable from "./Editable";
+import { goldAccent } from "../lib/accent";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
@@ -37,6 +38,7 @@ export default function ContactSection() {
             value={content?.contact_headline}
             multiline
             className="font-serif font-black text-3xl md:text-5xl leading-[1.1] mb-6 block"
+            renderValue={(txt) => goldAccent(txt, 2)}
           />
           <div className="space-y-4 text-white/85">
             <a href={`mailto:${content?.contact_email}`} className="flex items-center gap-3 hover:text-[var(--scale-goldlight)] transition" data-testid="contact-email-link">
@@ -65,7 +67,7 @@ export default function ContactSection() {
         </div>
 
         <div className="lg:col-span-7 reveal">
-          <form onSubmit={submit} className="bg-white text-black p-6 md:p-8 grid gap-4" data-testid="contact-form">
+          <form onSubmit={submit} className="bg-white text-black p-6 md:p-8 grid gap-4 rounded-2xl shadow-[0_30px_70px_-30px_rgba(0,0,0,0.8)]" data-testid="contact-form">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field label="Name" req><Input value={form.name} onChange={set("name")} required data-testid="contact-name" /></Field>
               <Field label="School / Organisation"><Input value={form.school} onChange={set("school")} data-testid="contact-school" /></Field>

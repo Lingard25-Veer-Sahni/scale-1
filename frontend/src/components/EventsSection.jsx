@@ -2,6 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import Editable from "./Editable";
+import { goldAccent } from "../lib/accent";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { eventsApi } from "../lib/api";
 import { toast } from "sonner";
@@ -36,7 +37,7 @@ export default function EventsSection() {
   };
 
   return (
-    <section id="events" className="bg-white py-16 md:py-24" data-testid="events-section">
+    <section id="events" className="bg-[var(--scale-offwhite)] py-16 md:py-24" data-testid="events-section">
       <div className="max-container">
         <div className="max-w-3xl reveal">
           <Editable as="div" field="events_eyebrow" value={content?.events_eyebrow} className="eyebrow block" />
@@ -46,6 +47,7 @@ export default function EventsSection() {
             value={content?.events_headline}
             multiline
             className="font-serif font-black text-3xl md:text-5xl leading-[1.1] block"
+            renderValue={(txt) => goldAccent(txt, 2)}
           />
         </div>
 
@@ -55,7 +57,7 @@ export default function EventsSection() {
             return (
               <div
                 key={e.id}
-                className={`relative border p-8 reveal ${isLive ? "border-[var(--scale-crimson)]" : "border-black/15"}`}
+                className={`glow-card relative p-8 reveal ${isLive ? "border-[var(--scale-crimson)]" : ""}`}
                 data-testid={`event-card-${e.id}`}
               >
                 {editing && (
@@ -92,7 +94,7 @@ export default function EventsSection() {
           {editing && (
             <button
               onClick={addEvent}
-              className="border-2 border-dashed border-[var(--scale-gold)] p-8 flex items-center justify-center gap-2 text-[var(--scale-crimson)] font-semibold hover:bg-[var(--scale-cream)]"
+              className="border-2 border-dashed border-[var(--scale-gold)] rounded-[18px] p-8 flex items-center justify-center gap-2 text-[var(--scale-crimson)] font-semibold hover:bg-[var(--scale-cream)]"
               data-testid="add-event-card"
             >
               <Plus size={16} /> Add new event
@@ -100,7 +102,7 @@ export default function EventsSection() {
           )}
         </div>
 
-        <div className="mt-8 bg-[var(--scale-cream)] border-l-4 border-[var(--scale-gold)] px-5 py-4 reveal">
+        <div className="mt-8 bg-[var(--scale-cream)] border-l-4 border-[var(--scale-gold)] rounded-r-xl px-5 py-4 reveal">
           <p className="font-serif italic text-base text-black/80" data-testid="competitions-teaser">
             <Editable field="competitions_teaser" value={content?.competitions_teaser} multiline />
           </p>

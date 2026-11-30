@@ -171,7 +171,7 @@ function BlockRenderer({ block, onUpdate }) {
             )}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {items.map((it, i) => (
-                <div key={i} className="border border-black/10 p-6 hover:border-[var(--scale-crimson)] transition-colors">
+                <div key={i} className="glow-card p-6 reveal">
                   <div className="font-serif font-bold text-xl mb-2 text-[var(--scale-crimson)]">{it.title}</div>
                   <p className="text-sm text-black/75 leading-relaxed whitespace-pre-line">{it.desc}</p>
                 </div>

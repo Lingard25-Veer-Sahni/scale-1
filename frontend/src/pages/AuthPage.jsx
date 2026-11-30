@@ -36,8 +36,8 @@ export default function AuthPage({ mode = "login" }) {
 
   return (
     <div className="min-h-screen hero-bg flex items-center justify-center py-20 px-6" data-testid="auth-page">
-      <div className="w-full max-w-md bg-white p-8 md:p-10 relative">
-        <div className="absolute -top-2 -left-2 -right-2 h-1 bg-[var(--scale-gold)]" />
+      <div className="w-full max-w-md bg-white rounded-2xl p-8 md:p-10 relative shadow-[0_34px_80px_-32px_rgba(0,0,0,0.85)]">
+        <div className="absolute -top-2 left-6 right-6 h-1 rounded-full bg-[var(--scl-gold-bright)] shadow-[0_0_22px_2px_rgba(239,174,42,0.6)]" />
         <Link to="/" className="flex items-center justify-center mb-6">
           <img src={LOGO_URL} alt="SCALE" className="h-14 w-auto" />
         </Link>

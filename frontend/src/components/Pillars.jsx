@@ -2,6 +2,7 @@ import React from "react";
 import { useApp } from "../context/AppContext";
 import Editable from "./Editable";
 import { Plus, Trash2 } from "lucide-react";
+import { goldAccent } from "../lib/accent";
 
 export default function Pillars() {
   const { content, saveContentPatch, editing } = useApp();
@@ -24,6 +25,10 @@ export default function Pillars() {
   return (
     <section className="dark-red-section py-16 md:py-24" data-testid="pillars-section">
       <div className="max-container relative">
+        <div className="slide-rail reveal mb-10">
+          <span>SCALE</span>
+          <span className="rail-index">01</span>
+        </div>
         <div className="max-w-3xl reveal flex items-end justify-between gap-4 flex-wrap">
           <div>
             <Editable as="div" field="pillars_eyebrow" value={content?.pillars_eyebrow} className="eyebrow-gold block" />
@@ -32,14 +37,15 @@ export default function Pillars() {
               field="pillars_headline"
               value={content?.pillars_headline}
               multiline
-              className="font-serif font-bold text-3xl md:text-5xl leading-tight block"
+              className="font-serif font-black text-3xl md:text-5xl leading-tight block"
+              renderValue={(txt) => goldAccent(txt, 2)}
             />
           </div>
           {editing && (
             <button onClick={add} className="btn-outline-light text-xs"><Plus size={12} /> Add pillar</button>
           )}
         </div>
-        <div className={`mt-10 md:mt-14 grid grid-cols-1 sm:grid-cols-2 ${cols} gap-0 border border-white/10`}>
+        <div className={`mt-10 md:mt-14 grid grid-cols-1 sm:grid-cols-2 ${cols} gap-4 md:gap-5`}>
           {pillars.map((p, i) => (
             <div key={i} className="pillar-card reveal relative" data-testid={`pillar-${i}`}>
               {editing && (
@@ -47,11 +53,11 @@ export default function Pillars() {
                   <Trash2 size={10} />
                 </button>
               )}
-              <div className="text-xs tracking-[0.3em] text-[var(--scale-goldlight)] font-bold mb-3">0{i + 1}</div>
+              <div className="num-node mb-4">0{i + 1}</div>
               <Editable
                 as="h3"
                 value={p.title}
-                className="font-serif font-black text-3xl md:text-4xl mb-3 block text-white"
+                className="font-serif font-black text-2xl md:text-3xl mb-3 block text-white"
                 onSave={(v) => update(i, "title", v)}
               />
               <Editable

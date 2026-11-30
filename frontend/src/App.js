@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AppProvider } from "./context/AppContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import ScrollTrack from "./components/ScrollTrack";
 import HomePage from "./pages/HomePage";
 import AuthPage from "./pages/AuthPage";
 import AdminPage from "./pages/AdminPage";
@@ -18,6 +19,7 @@ import TeamPage from "./pages/TeamPage";
 import CoursesPage from "./pages/CoursesPage";
 import CourseLearnPage from "./pages/CourseLearnPage";
 import { Toaster } from "sonner";
+import { initReveal } from "./lib/reveal";
 
 function Layout({ children }) {
   const { pathname } = useLocation();
@@ -26,6 +28,7 @@ function Layout({ children }) {
   return (
     <>
       {!bare && <Navbar />}
+      {!bare && <ScrollTrack />}
       <main>{children}</main>
       {!bare && <Footer />}
     </>
@@ -33,6 +36,11 @@ function Layout({ children }) {
 }
 
 function App() {
+  // Scroll-triggered entrance animations. Started once, here, so every route
+  // picks them up — see src/lib/reveal.js for why it degrades to the old
+  // mount animation rather than risking a blank page.
+  React.useEffect(() => { initReveal(); }, []);
+
   return (
     <div className="App">
       <AppProvider>

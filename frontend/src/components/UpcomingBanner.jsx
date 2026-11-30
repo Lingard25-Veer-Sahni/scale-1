@@ -2,6 +2,7 @@ import React from "react";
 import { useApp } from "../context/AppContext";
 import { ArrowRight } from "lucide-react";
 import Editable from "./Editable";
+import { goldAccent } from "../lib/accent";
 
 export default function UpcomingBanner() {
   const { content } = useApp();
@@ -19,6 +20,7 @@ export default function UpcomingBanner() {
             field="upcoming_event_title"
             value={content?.upcoming_event_title}
             className="font-serif font-black text-2xl md:text-4xl text-white mt-2 block"
+            renderValue={(txt) => goldAccent(txt, 1)}
           />
           <Editable
             as="p"
@@ -29,7 +31,7 @@ export default function UpcomingBanner() {
           />
         </div>
         <button className="btn-gold reveal" onClick={() => scrollTo("#events")} data-testid="upcoming-cta">
-          View Details <ArrowRight size={16} />
+          <span>View Details</span> <ArrowRight size={16} />
         </button>
       </div>
     </section>

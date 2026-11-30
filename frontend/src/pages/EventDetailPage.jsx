@@ -17,6 +17,37 @@ const emptyIndividual = {
 };
 const emptyMember = { name: "", school: "", grade: "", email: "", phone: "", extras: {} };
 
+/**
+ * Lays a stored prize-pool blob out one line per row, pulling the amount to
+ * the right so the figures line up and can be scanned. Purely presentational:
+ * it splits on the newlines the admin already typed and never alters a word.
+ * A line with no "label: amount" shape is shown whole, so odd wording still
+ * renders rather than disappearing.
+ */
+function prizeRows(text) {
+  if (!text || typeof text !== "string") return text;
+
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return text;
+
+  return (
+    <div className="prize-rows">
+      {lines.map((line, i) => {
+        const at = line.indexOf(":");
+        const label = at > 0 ? line.slice(0, at + 1) : line;
+        const amount = at > 0 ? line.slice(at + 1).trim() : "";
+        return (
+          <div className="prize-row" key={i}>
+            <span className="prize-dot" aria-hidden="true" />
+            <span className={`prize-label${amount ? "" : " is-sentence"}`}>{label}</span>
+            {amount && <span className="prize-amount">{amount}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function EventDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -185,29 +216,36 @@ export default function EventDetailPage() {
               placeholder="Add long-form description here."
             />
 
-            <div className="gold-left mt-10">
+            {/* Eligibility and the prize pool were two flat cream boxes with a
+                rule down one side, and the prize lines ran together as one
+                block of small text. They are the two facts a student actually
+                scans for, so they now get the deck's lit maroon panel, and the
+                prizes are laid out one per row with the amount pulled out.
+                Both still render exactly the words that are stored. */}
+            <div className="deck-panel mt-10" data-testid="event-eligibility">
               <Editable as="div" field="event_detail_eligibility_label" value={content?.event_detail_eligibility_label || "Eligibility"} className="eyebrow-gold block" />
               <Editable
                 as="p"
                 value={eligibilityText}
                 multiline
-                className="font-serif italic text-lg text-black/80 block"
+                className="text-[15px] md:text-base leading-relaxed text-white/85 block"
                 onSave={(v) => saveField("eligibility", v)}
                 placeholder="Set per-event eligibility (overrides global)."
               />
             </div>
 
             {(event.prize_pool || editing) && (
-              <div className="mt-10 bg-[var(--scale-cream)] border-l-4 border-[var(--scale-gold)] p-5" data-testid="event-prize-pool">
-                <div className="eyebrow-gold block mb-1">Prize Pool</div>
+              <div className="deck-panel deck-panel-gold mt-5" data-testid="event-prize-pool">
+                <div className="eyebrow-gold block mb-3">Prize Pool</div>
                 <Editable
-                  as="p"
+                  as="div"
                   value={event.prize_pool}
                   multiline
-                  className="text-sm text-black/80 whitespace-pre-line block"
+                  className="block"
                   onSave={(v) => saveField("prize_pool", v)}
                   testId="event-detail-prize-pool"
                   placeholder="Add prize pool details here."
+                  renderValue={(txt) => prizeRows(txt)}
                 />
               </div>
             )}
@@ -286,7 +324,7 @@ export default function EventDetailPage() {
           {/* Registration form — dynamic per mode */}
           {!event.hide_registration && (
           <div className="lg:col-span-5">
-            <div className="bg-white border border-black/10 p-6 md:p-8 sticky top-28" data-testid="event-registration-form">
+            <div className="bg-white border border-black/10 rounded-2xl p-6 md:p-8 sticky top-28 shadow-[0_24px_60px_-34px_rgba(74,0,8,0.5)]" data-testid="event-registration-form">
               {event.registration_open === false ? (
                 <div className="text-center py-6" data-testid="registration-closed">
                   <div className="text-[10px] tracking-[0.28em] uppercase font-bold text-[var(--scale-crimson)] mb-3">Registration closed</div>
@@ -340,7 +378,7 @@ export default function EventDetailPage() {
                         </Field>
 
                         {members.map((m, i) => (
-                          <div key={i} className="border border-black/10 p-3" data-testid={`reg-member-${i}`}>
+                          <div key={i} className="border border-black/10 rounded-xl p-3" data-testid={`reg-member-${i}`}>
                             <div className="flex items-center justify-between mb-2">
                               <div className="text-[10px] tracking-[0.28em] uppercase font-bold text-[var(--scale-crimson)]">
                                 Member {i + 1}{i === 0 ? " · Captain" : ""}
