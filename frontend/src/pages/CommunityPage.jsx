@@ -147,11 +147,11 @@ export default function CommunityPage() {
 
           {!loading && groups.length > 0 && (
             <div className="mt-8 flex items-baseline gap-3" data-testid="community-total-students">
-              <span className="font-sans font-bold text-5xl md:text-6xl text-white leading-none tabular-nums tracking-tight">
+              <span className="font-serif font-black text-5xl md:text-6xl text-white leading-none">
                 {shownStudents.toLocaleString("en-IN")}
               </span>
-              <span className="eyebrow-gold">
-                {totalStudents === 1 ? "Student taught" : "Students taught"}
+              <span className="font-serif font-bold text-xl md:text-2xl text-[var(--scale-gold)] leading-none">
+                {totalStudents === 1 ? "student taught" : "students taught"}
               </span>
             </div>
           )}
