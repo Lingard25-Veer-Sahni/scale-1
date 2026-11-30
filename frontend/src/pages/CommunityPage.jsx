@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { communityApi, uploadsApi } from "../lib/api";
@@ -9,6 +9,51 @@ import { Slider } from "../components/ui/slider";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../components/ui/select";
 import { Plus, Trash2, Upload, Users, BookOpen, User, X } from "lucide-react";
 import { toast } from "sonner";
+
+/**
+ * Animates from the previously shown value to `target`.
+ *
+ * On first load that means 0 -> total, i.e. a count-up. If an admin edits a
+ * block afterwards it tweens from the old total to the new one rather than
+ * restarting from zero. Honours prefers-reduced-motion by jumping straight
+ * to the value.
+ */
+function useCountUp(target, duration = 1200) {
+  const [value, setValue] = useState(target);
+  const fromRef = useRef(target);
+  const rafRef = useRef(null);
+
+  useEffect(() => {
+    const from = fromRef.current;
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduce || from === target) {
+      setValue(target);
+      fromRef.current = target;
+      return undefined;
+    }
+
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3); // ease-out: fast, then settles
+      setValue(Math.round(from + (target - from) * eased));
+      if (t < 1) rafRef.current = requestAnimationFrame(tick);
+      else fromRef.current = target;
+    };
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      fromRef.current = target;
+    };
+  }, [target, duration]);
+
+  return value;
+}
 
 export default function CommunityPage() {
   const { content, editing, isAdmin, loading: appLoading } = useApp();
@@ -22,6 +67,15 @@ export default function CommunityPage() {
   };
   useEffect(() => { load(); }, []);
 
+  // Total students taught across every school/NGO block. Derived from `groups`,
+  // so adding, editing or deleting a block updates it with no extra bookkeeping.
+  const totalStudents = groups.reduce(
+    (n, g) => n + (Number.isFinite(Number(g.attendance_count)) ? Number(g.attendance_count) : 0),
+    0
+  );
+  // Must stay above the early return below: hooks run on every render or not at all.
+  const shownStudents = useCountUp(totalStudents);
+
   // Admins can still reach the page (to review/un-hide it); everyone else is
   // bounced home once we know the page has been hidden via the Content tab.
   if (!appLoading && content && content.community_page_visible === false && !isAdmin) {
@@ -29,13 +83,6 @@ export default function CommunityPage() {
   }
 
   const selected = groups.find((g) => g.id === openId) || null;
-
-  // Total students taught across every school/NGO block. Derived from `groups`,
-  // so adding, editing or deleting a block updates it with no extra bookkeeping.
-  const totalStudents = groups.reduce(
-    (n, g) => n + (Number.isFinite(Number(g.attendance_count)) ? Number(g.attendance_count) : 0),
-    0
-  );
 
   const patch = async (id, fields) => {
     setGroups((gs) => gs.map((g) => (g.id === id ? { ...g, ...fields } : g)));
@@ -100,8 +147,8 @@ export default function CommunityPage() {
 
           {!loading && groups.length > 0 && (
             <div className="mt-8 flex items-baseline gap-3" data-testid="community-total-students">
-              <span className="font-serif font-black text-5xl md:text-6xl text-white leading-none tabular-nums">
-                {totalStudents.toLocaleString("en-IN")}
+              <span className="font-sans font-bold text-5xl md:text-6xl text-white leading-none tabular-nums tracking-tight">
+                {shownStudents.toLocaleString("en-IN")}
               </span>
               <span className="eyebrow-gold">
                 {totalStudents === 1 ? "Student taught" : "Students taught"}
