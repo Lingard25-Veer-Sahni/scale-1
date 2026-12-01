@@ -448,6 +448,11 @@ class Course(BaseModel):
     description: Optional[str] = None
     published: bool = True
     order: int = 1
+    # Learners the course had before enrolments were being counted. The number
+    # shown on the site is this plus the live enrolment count, so the figure
+    # never drops when the counting method changes. Editable via
+    # PUT /admin/courses/{id}.
+    enrolled_base: int = 0
     created_at: str = Field(default_factory=now_iso)
 
 
@@ -459,6 +464,7 @@ class CourseUpdate(BaseModel):
     description: Optional[str] = None
     published: Optional[bool] = None
     order: Optional[int] = None
+    enrolled_base: Optional[int] = None
 
 
 class Learner(BaseModel):
@@ -718,6 +724,33 @@ async def startup():
             ]
             await db.team_members.insert_many([m.model_dump() for m in team_seed])
         new_flags["team_seeded"] = True
+
+    # The enrolment figure shown on a course is `enrolled_base` + live
+    # enrolments. The two existing courses were running long before anything
+    # was counted, so they keep the totals they were launched with; every
+    # learner who starts one from now on is added on top. Keyed by course
+    # order, which is what "Course 1" / "Course 2" mean on the site.
+    #
+    # One-time, and only applied to a course that has no base yet, so an
+    # admin can change the number afterwards (PUT /admin/courses/{id}) without
+    # a restart putting it back. The flag is not set while there are no
+    # courses at all: on a fresh database the course rows are created later by
+    # seed_course1.py, and this has to still be waiting for them.
+    if not seed_flags.get("course_enrolled_base_set"):
+        starting_enrolment = {1: 72, 2: 57}
+        existing_courses = await db.courses.find({}, {"_id": 0}).to_list(200)
+        for c in existing_courses:
+            if c.get("enrolled_base") is not None:
+                continue
+            try:
+                order = int(c.get("order") or 0)
+            except (TypeError, ValueError):
+                order = 0
+            await db.courses.update_one(
+                {"id": c["id"]}, {"$set": {"enrolled_base": starting_enrolment.get(order, 0)}}
+            )
+        if existing_courses:
+            new_flags["course_enrolled_base_set"] = True
 
     # Note: Course 1 ("Personal Finance & Money Decisions") and its lessons
     # are NOT auto-seeded here like events/sessions/team above. Unlike those,
@@ -1487,6 +1520,35 @@ def _serialize_course(doc: dict) -> dict:
     return doc
 
 
+async def _with_enrolled(doc: dict) -> dict:
+    """Adds `enrolled_count`: the figure the site shows under a course.
+
+    It is the course's `enrolled_base` plus the learners who have enrolled
+    since counting began. An enrolment row is created the first time a
+    signed-in learner opens the course, so this counts people who actually
+    started it, not everyone who ever made an account.
+
+    Only enrolments carrying a `created_at` are added. Enrolment rows did not
+    record one before this feature existed, so the handful that predate it —
+    several of them staff and automated-test accounts — are left out of the
+    tally rather than being guessed at by their email addresses. The base is
+    the number as of that moment; everything after it is counted for real.
+
+    Counted on read rather than kept as a running total on the course row: a
+    stored counter would need a read-merge-write per enrolment, which this
+    data layer cannot do atomically, and it would drift the first time two
+    learners joined at once or an enrolment was deleted.
+    """
+    course = _serialize_course(doc)
+    try:
+        base = max(0, int(course.get("enrolled_base") or 0))
+    except (TypeError, ValueError):
+        base = 0
+    rows = await db.enrollments.find({"course_id": course["id"]}, {"_id": 0}).to_list(20000)
+    course["enrolled_count"] = base + sum(1 for r in rows if r.get("created_at"))
+    return course
+
+
 def _public_lesson(doc: dict) -> dict:
     """Strip correct_index/explanation from quiz questions before sending to
     a non-learner-authenticated or in-progress client — the public course
@@ -1501,13 +1563,13 @@ def _public_lesson(doc: dict) -> dict:
 @api_router.get("/courses")
 async def list_courses():
     items = await db.courses.find({"published": True}, {"_id": 0}).sort("order", 1).to_list(200)
-    return [_serialize_course(c) for c in items]
+    return [await _with_enrolled(c) for c in items]
 
 
 @api_router.get("/admin/courses")
 async def admin_list_courses(_admin: dict = Depends(require_admin)):
     items = await db.courses.find({}, {"_id": 0}).sort("order", 1).to_list(200)
-    return [_serialize_course(c) for c in items]
+    return [await _with_enrolled(c) for c in items]
 
 
 @api_router.post("/admin/courses")
@@ -1543,7 +1605,7 @@ async def get_course(slug: str):
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
     lessons = await db.lessons.find({"course_id": course["id"]}, {"_id": 0}).sort("order", 1).to_list(500)
-    course = _serialize_course(course)
+    course = await _with_enrolled(course)
     course["lessons"] = [_public_lesson(l) for l in lessons]
     return course
 
@@ -1663,7 +1725,17 @@ async def _get_or_create_enrollment(learner_id: str, course_id: str) -> dict:
     eid = f"{learner_id}_{course_id}"
     enr = await db.enrollments.find_one({"id": eid})
     if not enr:
-        enr = {"id": eid, "learner_id": learner_id, "course_id": course_id, "progress": {}, "completed_at": None}
+        # created_at is what the public enrolment tally counts (see
+        # _with_enrolled); rows written before it existed are deliberately
+        # not counted.
+        enr = {
+            "id": eid,
+            "learner_id": learner_id,
+            "course_id": course_id,
+            "progress": {},
+            "completed_at": None,
+            "created_at": now_iso(),
+        }
         await db.enrollments.insert_one(enr)
     return enr
 

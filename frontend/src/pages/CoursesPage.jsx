@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext";
 import { coursesApi } from "../lib/api";
 import Editable from "../components/Editable";
 import { goldAccent } from "../lib/accent";
+import EnrolledCount from "../components/EnrolledCount";
 import { GraduationCap, ArrowRight } from "lucide-react";
 
 export default function CoursesPage() {
@@ -67,9 +68,12 @@ export default function CoursesPage() {
                     <GraduationCap size={14} /> Free Course
                   </div>
                   <h3 className="font-serif font-black text-2xl mb-3">{c.title}</h3>
-                  <p className="text-sm text-black/70 leading-relaxed mb-6">{c.description}</p>
-                  <div className="inline-flex items-center gap-1.5 text-sm font-bold group-hover:gap-2.5 transition-all">
-                    Start course <ArrowRight size={14} />
+                  <p className="text-sm text-black/70 leading-relaxed mb-5">{c.description}</p>
+                  <div className="flex items-center justify-between gap-4 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 text-sm font-bold group-hover:gap-2.5 transition-all">
+                      Start course <ArrowRight size={14} />
+                    </div>
+                    <EnrolledCount count={c.enrolled_count} testId={`course-enrolled-${c.slug}`} />
                   </div>
                 </Link>
               ))}

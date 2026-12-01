@@ -1,60 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { communityApi, uploadsApi } from "../lib/api";
 import Editable from "../components/Editable";
 import { goldAccent } from "../lib/accent";
+import useCountUp from "../lib/useCountUp";
 import SafeImage from "../components/SafeImage";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Slider } from "../components/ui/slider";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../components/ui/select";
 import { Plus, Trash2, Upload, Users, BookOpen, User, X } from "lucide-react";
 import { toast } from "sonner";
-
-/**
- * Animates from the previously shown value to `target`.
- *
- * On first load that means 0 -> total, i.e. a count-up. If an admin edits a
- * block afterwards it tweens from the old total to the new one rather than
- * restarting from zero. Honours prefers-reduced-motion by jumping straight
- * to the value.
- */
-function useCountUp(target, duration = 1200) {
-  const [value, setValue] = useState(target);
-  const fromRef = useRef(target);
-  const rafRef = useRef(null);
-
-  useEffect(() => {
-    const from = fromRef.current;
-    const reduce =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (reduce || from === target) {
-      setValue(target);
-      fromRef.current = target;
-      return undefined;
-    }
-
-    const start = performance.now();
-    const tick = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3); // ease-out: fast, then settles
-      setValue(Math.round(from + (target - from) * eased));
-      if (t < 1) rafRef.current = requestAnimationFrame(tick);
-      else fromRef.current = target;
-    };
-    rafRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      fromRef.current = target;
-    };
-  }, [target, duration]);
-
-  return value;
-}
 
 export default function CommunityPage() {
   const { content, editing, isAdmin, loading: appLoading } = useApp();

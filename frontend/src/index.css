@@ -675,3 +675,48 @@ html.js-reveal .reveal.is-in {
     font-weight: 400;
     color: rgba(255,255,255,0.85);
 }
+
+/* ── Enrolment tally ────────────────────────────────────────────────────────
+   "72 students enrolled" under a course. A pill like the deck's label chips,
+   but quieter: the number carries the weight and the words stay small, so it
+   reads as a fact rather than a badge. Bronze on cream (brand gold is only
+   ~2.6:1 there), bright gold on maroon. */
+.enrol-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.8rem 0.35rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid rgba(138, 94, 12, 0.28);
+    background: rgba(201, 147, 26, 0.08);
+    color: #8A5E0C;
+    font-size: 0.75rem;
+    line-height: 1;
+    white-space: nowrap;
+}
+.enrol-pill svg {
+    opacity: 0.8;
+    flex-shrink: 0;
+}
+.enrol-pill strong {
+    font-family: "Playfair Display", Georgia, serif;
+    font-weight: 900;
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+    /* The digits are tabular so the count-up does not jitter the words
+       beside it as it climbs through different-width numerals. */
+    font-variant-numeric: tabular-nums;
+}
+.enrol-pill > span {
+    letter-spacing: 0.04em;
+}
+
+.enrol-pill.is-dark {
+    border-color: rgba(239, 174, 42, 0.38);
+    background: rgba(239, 174, 42, 0.1);
+    color: var(--scl-gold-bright);
+    box-shadow: inset 0 0 18px -12px var(--scl-glow);
+}
+.enrol-pill.is-dark strong {
+    color: #fff;
+}

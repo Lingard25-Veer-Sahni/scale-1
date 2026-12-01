@@ -3,6 +3,7 @@ import { useParams, Navigate } from "react-router-dom";
 import { coursesApi, learnersApi, learnerApi } from "../lib/api";
 import { getLearner, clearLearner } from "../lib/learner";
 import LearnerSignupGate from "../components/LearnerSignupGate";
+import EnrolledCount from "../components/EnrolledCount";
 import { Button } from "../components/ui/button";
 import { CheckCircle2, Circle, FileText, Presentation, Download, LogOut, Award } from "lucide-react";
 import { toast } from "sonner";
@@ -90,8 +91,15 @@ export default function CourseLearnPage() {
         <div className="max-container flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="eyebrow-gold">{course?.title || "Loading…"}</div>
-            <div className="text-white/70 text-sm mt-1">
-              {learner ? `Signed in as ${learner.name}` : ""}
+            <div className="mt-2 flex items-center gap-3 flex-wrap">
+              <EnrolledCount
+                count={course?.enrolled_count}
+                tone="dark"
+                testId="course-enrolled"
+              />
+              {learner && (
+                <span className="text-white/70 text-sm">Signed in as {learner.name}</span>
+              )}
             </div>
           </div>
           {learner && (
