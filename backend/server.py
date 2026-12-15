@@ -293,11 +293,17 @@ class SiteContent(BaseModel):
     courses_headline: str = "Free, high-quality courses for every student."
     courses_about: str = "SCALE offers high-quality, intellectually serious courses for free to all students — no fees, no catches. Sign up with your name and email, work through each lesson's video, materials, and quiz, and earn a certificate once you've passed every quiz in the course."
 
+    # Apply page (Tally membership application) chrome — admin-editable
+    apply_eyebrow: str = "Join SCALE"
+    apply_headline: str = "Apply to be a SCALE member."
+    apply_about: str = "SCALE is built and run by students. Apply below to lead a chapter in India or elsewhere in the world, or to join as a volunteer on the national team. The form takes a few minutes and we read every application."
+
     # Page visibility toggles — admin can hide these fixed CMS pages from the
     # nav and from direct navigation without deleting their content.
     community_page_visible: bool = True
     team_page_visible: bool = False
     courses_page_visible: bool = True
+    apply_page_visible: bool = True
 
 
 class FormSubmissionRecord(BaseModel):
