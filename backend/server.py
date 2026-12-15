@@ -296,7 +296,7 @@ class SiteContent(BaseModel):
     # Apply page (Tally membership application) chrome — admin-editable
     apply_eyebrow: str = "Join SCALE"
     apply_headline: str = "Apply to be a SCALE member."
-    apply_about: str = "SCALE is built and run by students. Apply below to lead a chapter in India or elsewhere in the world, or to join as a volunteer on the national team. The form takes a few minutes and we read every application."
+    apply_about: str = "SCALE is built and run by students. Apply below to lead a SCALE chapter in India or elsewhere in the world, or to join as a volunteer teaching our Community sessions. The form takes a few minutes and we read every application."
 
     # Page visibility toggles — admin can hide these fixed CMS pages from the
     # nav and from direct navigation without deleting their content.

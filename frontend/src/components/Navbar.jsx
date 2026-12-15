@@ -14,6 +14,7 @@ const NAV_ITEMS = [
 const NAV_ROUTES = [
   { label: "Community", to: "/community", visibleKey: "community_page_visible" },
   { label: "Courses", to: "/courses", visibleKey: "courses_page_visible" },
+  { label: "Apply", to: "/apply", visibleKey: "apply_page_visible" },
 ];
 
 export default function Navbar() {
@@ -65,7 +66,9 @@ export default function Navbar() {
           <span className="hidden md:inline font-serif font-bold text-white text-lg tracking-wider">SCALE</span>
         </Link>
 
-        <div className="hidden lg:flex items-center gap-8">
+        {/* Tighter spacing at the lg breakpoint: with Community, Courses and
+            Apply in the bar there is no room for the full gap until xl. */}
+        <div className="hidden lg:flex items-center gap-5 xl:gap-8">
           {NAV_ITEMS.map((it) => (
             <button
               key={it.anchor}

@@ -17,6 +17,7 @@ import CustomPage from "./pages/CustomPage";
 import CommunityPage from "./pages/CommunityPage";
 import TeamPage from "./pages/TeamPage";
 import CoursesPage from "./pages/CoursesPage";
+import ApplyPage from "./pages/ApplyPage";
 import CourseLearnPage from "./pages/CourseLearnPage";
 import { Toaster } from "sonner";
 import { initReveal } from "./lib/reveal";
@@ -58,6 +59,7 @@ function App() {
               <Route path="/payment-success" element={<PaymentSuccessPage />} />
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/our-team" element={<TeamPage />} />
+              <Route path="/apply" element={<ApplyPage />} />
               <Route path="/courses" element={<CoursesPage />} />
               <Route path="/courses/:slug" element={<CourseLearnPage />} />
               <Route path="/p/:slug" element={<CustomPage />} />

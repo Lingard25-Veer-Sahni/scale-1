@@ -369,6 +369,7 @@ function navHtml(content) {
   // Mirror the live nav: hidden pages are not linked for visitors.
   if (content.community_page_visible !== false) links.push(`<a href="/community">Community</a>`);
   if (content.courses_page_visible !== false) links.push(`<a href="/courses">Courses</a>`);
+  if (content.apply_page_visible !== false) links.push(`<a href="/apply">Apply</a>`);
   return `<nav aria-label="Main"><a href="/">SCALE</a>${links.join("")}</nav>`;
 }
 
@@ -500,6 +501,37 @@ ${content.courses_eyebrow ? `<p>${esc(content.courses_eyebrow)}</p>` : ""}
 <h1>${esc(content.courses_headline || "SCALE courses")}</h1>
 ${paragraphs(content.courses_about)}
 ${items ? `<ul>${items}</ul>` : ""}
+</main>
+${footerHtml(content)}
+</div>`;
+}
+
+/**
+ * The membership application page. The form itself is a third-party Tally
+ * embed, which is an iframe and therefore invisible to a crawler no matter
+ * what we do here, so the prerendered body carries the surrounding copy and
+ * the roles being recruited for - the part that is actually worth indexing -
+ * plus a plain link to the form for anything that does not run JavaScript.
+ */
+function applyBody(content) {
+  return `<div data-prerender="1">
+${navHtml(content)}
+<main>
+${content.apply_eyebrow ? `<p>${esc(content.apply_eyebrow)}</p>` : ""}
+<h1>${esc(content.apply_headline || "Apply to be a SCALE member")}</h1>
+${paragraphs(content.apply_about)}
+<section>
+<h2>What you can apply for</h2>
+<ul>
+<li><h3>Chapter Heads: India</h3><p>Start and run a SCALE chapter at your school or in your city.</p></li>
+<li><h3>Chapter Heads: Worldwide</h3><p>Take SCALE to a school or city outside India and build the chapter there.</p></li>
+<li><h3>Volunteers</h3><p>Teach SCALE's Community sessions at the schools and NGOs we work with.</p></li>
+</ul>
+</section>
+<section>
+<h2>Application form</h2>
+<p><a href="https://tally.so/r/9NdL2E" rel="nofollow">Open the SCALE application form</a></p>
+</section>
 </main>
 ${footerHtml(content)}
 </div>`;
@@ -802,6 +834,45 @@ async function main() {
     writeFileEnsured(`${route.replace(/^\//, "")}/index.html`, noindexShell);
   }
 
+  /* ------------------------------------------------------------ apply page */
+
+  // Hidden in the Content tab? The route still has to resolve (an admin needs
+  // to be able to reach it to un-hide it), so the URL gets the noindex shell
+  // instead of a real page, and stays out of the sitemap.
+  if (content.apply_page_visible !== false) {
+    const meta = ROUTES["/apply"];
+    writeFileEnsured(
+      "apply/index.html",
+      composePage(template, {
+        title: meta.title,
+        description: meta.description,
+        canonicalPath: "/apply",
+        bodyHtml: applyBody(content),
+        jsonLd: [
+          {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: content.apply_headline || "Apply to be a SCALE member",
+            description: metaText(content.apply_about, 300),
+            url: `${SITE}/apply`,
+            isPartOf: { "@id": `${SITE}/#website` },
+            publisher: { "@id": `${SITE}/#organization` },
+            about: { "@id": `${SITE}/#organization` },
+            inLanguage: "en",
+          },
+          breadcrumb([
+            { name: "Home", path: "/" },
+            { name: "Apply", path: "/apply" },
+          ]),
+        ],
+      })
+    );
+    addToSitemap("/apply", "0.7", "monthly");
+  } else {
+    log("  apply page is hidden in admin settings: writing a noindex shell");
+    writeFileEnsured("apply/index.html", noindexShell);
+  }
+
   // Render serves build/404.html with a real 404 status for paths that match
   // no file and no route rule. It intentionally does NOT load the app bundle:
   // the SPA has no catch-all route, so booting it here would blank the page.
@@ -916,6 +987,13 @@ ${eventLines || "- No events are currently listed."}
 
 ${courseLines || "- No courses are currently listed."}
 
+## Join SCALE
+${
+  content.apply_page_visible !== false
+    ? `- [Apply to be a SCALE member](${SITE}/apply): applications for chapter heads in India, chapter heads worldwide, and volunteers who teach SCALE's Community sessions.`
+    : "- Applications are currently closed."
+}
+
 ## Notes
 
 - Course and competition entry is free unless a fee is stated on the page itself.
@@ -933,4 +1011,4 @@ if (require.main === module) {
   main().catch((err) => fail(err && err.stack ? err.stack : String(err)));
 }
 
-module.exports = { composePage, homeBody, coursesBody, courseBody, eventBody, dedupeTexts };
+module.exports = { composePage, homeBody, coursesBody, courseBody, eventBody, applyBody, dedupeTexts };

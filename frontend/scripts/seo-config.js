@@ -56,6 +56,11 @@ const ROUTES = {
     description:
       "Free, self-paced SCALE courses for school students. Each lesson has a video, slides, a written summary and a quiz. No fees and no paid upgrades.",
   },
+  "/apply": {
+    title: "Apply to be a SCALE Member | Chapter Heads & Volunteers",
+    description:
+      "Apply to join SCALE as a chapter head in India, a chapter head elsewhere in the world, or a volunteer teaching SCALE's Community sessions. Open to students.",
+  },
 };
 
 /**

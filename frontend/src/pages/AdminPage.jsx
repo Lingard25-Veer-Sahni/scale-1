@@ -168,6 +168,21 @@ export default function AdminPage() {
                   </label>
                 </F>
 
+                <F label="Apply eyebrow"><Input value={content.apply_eyebrow || ""} onChange={(e) => setC("apply_eyebrow", e.target.value)} /></F>
+                <F label="Apply headline"><Input value={content.apply_headline || ""} onChange={(e) => setC("apply_headline", e.target.value)} /></F>
+                <F label="Apply intro paragraph" full><Textarea rows={3} value={content.apply_about || ""} onChange={(e) => setC("apply_about", e.target.value)} /></F>
+                <F label="Apply page visibility" full>
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={content.apply_page_visible !== false}
+                      onChange={(e) => setC("apply_page_visible", e.target.checked)}
+                      data-testid="content-apply-page-visible"
+                    />
+                    Show "Apply" page (nav link + direct access)
+                  </label>
+                </F>
+
                 <F label="Contact email"><Input value={content.contact_email || ""} onChange={(e) => setC("contact_email", e.target.value)} /></F>
                 <F label="Contact Instagram"><Input value={content.contact_instagram || ""} onChange={(e) => setC("contact_instagram", e.target.value)} /></F>
                 <F label="Contact YouTube"><Input value={content.contact_youtube || ""} onChange={(e) => setC("contact_youtube", e.target.value)} placeholder="@Scale-national" /></F>
