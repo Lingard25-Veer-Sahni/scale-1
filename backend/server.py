@@ -201,6 +201,18 @@ class EventRegistrationForm(BaseModel):
     extras: Optional[dict] = None  # {key: value}
 
 
+class ResearchApplicationForm(BaseModel):
+    """An application to the SCALE Research Fellowship, from the form on
+    /research. Deliberately a first-party form rather than an embed, so the
+    responses land in this database and show up in the admin area."""
+    name: str
+    grade: str
+    email: EmailStr
+    school: str
+    location: str
+    track: str
+
+
 class EventScholarshipForm(BaseModel):
     event_id: str
     name: str
@@ -298,12 +310,45 @@ class SiteContent(BaseModel):
     apply_headline: str = "Apply to be a SCALE member."
     apply_about: str = "SCALE is built and run by students. Apply below to lead a SCALE chapter in India or elsewhere in the world, or to join as a volunteer teaching our Community sessions. The form takes a few minutes and we read every application."
 
+    # SCALE Research Fellowship page chrome — admin-editable. Wording follows
+    # the fellowship carousel deck; the tracks, steps and mentor line live in
+    # the page component itself.
+    research_eyebrow: str = "SCALE Research"
+    research_headline: str = "Your question, answered with evidence."
+    research_about: str = "The SCALE Research Fellowship takes a student from a question to a finished research paper. Pick one of three tracks, learn how research is actually done, write your paper with a mentor whose own work is already published, and submit it to a journal with our help."
+    research_cta_label: str = "Apply to the Fellowship"
+    # Published papers. Each row: {title, author, track, journal, url}. `url`
+    # may be empty while a paper is accepted but not yet online. Kept on the
+    # content document (like `pillars`) rather than as its own collection:
+    # the list is short, admin-edited and read by everyone.
+    research_papers: List[dict] = [
+        {
+            "title": "Disrupting the Kirana: A Literature Review of Predatory Pricing in India\u2019s Quick Commerce Sector and the Limits of Competition Law",
+            "author": "Veer Singh Sahni",
+            "track": "B",
+            "journal": "The Oxford Journal of Student Scholarship",
+            "url": "https://www.oxfordjss.org/oct-2026-vol-12-issue-7/disrupting-the-kirana-a-literature-review-of-predatory-pricing-in-india\u2019s-quick-commerce-sector-and-the-limits-of-competition-law",
+        },
+        {
+            "title": "How Much Does the Order Change Between Prejudging and Finals at the Mr. Olympia? Scorecard Evidence From the Men\u2019s Open, 2015\u20132025",
+            "author": "Veer Singh Sahni",
+            "track": "C",
+            "journal": "Wharton Sports Analytics Journal",
+            "url": "https://wsb.wharton.upenn.edu/how-much-does-the-order-change-between-prejudging-and-finals-at-the-mr-olympia-scorecard-evidence-from-the-mens-open-2015-2025/",
+        },
+    ]
+    # Where the page's main button points. "#apply" scrolls to the Fellowship
+    # application form further down the same page; a path or a full URL both
+    # work too, if applications ever move somewhere else.
+    research_cta_url: str = "#apply"
+
     # Page visibility toggles — admin can hide these fixed CMS pages from the
     # nav and from direct navigation without deleting their content.
     community_page_visible: bool = True
     team_page_visible: bool = False
     courses_page_visible: bool = True
     apply_page_visible: bool = True
+    research_page_visible: bool = True
 
 
 class FormSubmissionRecord(BaseModel):
@@ -1123,6 +1168,25 @@ async def submit_contact(body: ContactForm):
         ("Message", body.message),
     ])
     notify_admin(f"SCALE Contact — {body.subject}", html, reply_to=body.email)
+    return {"ok": True, "id": sid}
+
+
+@api_router.post("/forms/research-fellowship")
+async def submit_research_application(body: ResearchApplicationForm):
+    """Public endpoint behind the Research Fellowship form. Stored as an
+    ordinary submission (type "research_fellowship"), so it appears in the
+    admin area's submissions list and its Fellowship tab with no extra
+    plumbing, and the admin is emailed the same way as for a contact form."""
+    sid = await save_submission("research_fellowship", body.model_dump())
+    html = _email_html_table("New Research Fellowship Application", [
+        ("Name", body.name),
+        ("Grade", body.grade),
+        ("Email", body.email),
+        ("School", body.school),
+        ("Location", body.location),
+        ("Track", body.track),
+    ])
+    notify_admin(f"SCALE Research Fellowship — {body.name}", html, reply_to=body.email)
     return {"ok": True, "id": sid}
 
 

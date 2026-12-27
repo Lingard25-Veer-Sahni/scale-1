@@ -96,6 +96,9 @@ export default function AdminPage() {
             <TabsTrigger value="sessions" data-testid="tab-sessions">Sessions</TabsTrigger>
             <TabsTrigger value="theme" data-testid="tab-theme">Theme</TabsTrigger>
             <TabsTrigger value="registrations" data-testid="tab-registrations">Registrations ({registrations.length})</TabsTrigger>
+            <TabsTrigger value="fellowship" data-testid="tab-fellowship">
+              Fellowship ({submissions.filter((x) => x.type === "research_fellowship").length})
+            </TabsTrigger>
             <TabsTrigger value="submissions" data-testid="tab-submissions">Other Submissions ({submissions.length})</TabsTrigger>
           </TabsList>
 
@@ -168,6 +171,23 @@ export default function AdminPage() {
                   </label>
                 </F>
 
+                <F label="Research eyebrow"><Input value={content.research_eyebrow || ""} onChange={(e) => setC("research_eyebrow", e.target.value)} /></F>
+                <F label="Research headline"><Input value={content.research_headline || ""} onChange={(e) => setC("research_headline", e.target.value)} /></F>
+                <F label="Research intro paragraph" full><Textarea rows={3} value={content.research_about || ""} onChange={(e) => setC("research_about", e.target.value)} /></F>
+                <F label="Research button label"><Input value={content.research_cta_label || ""} onChange={(e) => setC("research_cta_label", e.target.value)} /></F>
+                <F label="Research button link"><Input value={content.research_cta_url || ""} onChange={(e) => setC("research_cta_url", e.target.value)} placeholder="#apply (the form on this page), a path, or a full URL" /></F>
+                <F label="Research page visibility" full>
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={content.research_page_visible !== false}
+                      onChange={(e) => setC("research_page_visible", e.target.checked)}
+                      data-testid="content-research-page-visible"
+                    />
+                    Show "Research" page (nav link + direct access)
+                  </label>
+                </F>
+
                 <F label="Apply eyebrow"><Input value={content.apply_eyebrow || ""} onChange={(e) => setC("apply_eyebrow", e.target.value)} /></F>
                 <F label="Apply headline"><Input value={content.apply_headline || ""} onChange={(e) => setC("apply_headline", e.target.value)} /></F>
                 <F label="Apply intro paragraph" full><Textarea rows={3} value={content.apply_about || ""} onChange={(e) => setC("apply_about", e.target.value)} /></F>
@@ -193,6 +213,7 @@ export default function AdminPage() {
 
               <PillarsEditor content={content} setContent={setContent} />
               <WhyEditor content={content} setContent={setContent} />
+              <PapersEditor content={content} setContent={setContent} />
 
               <div className="mt-6 text-right">
                 <button onClick={saveContent} className="btn-crimson text-sm"><Save size={14} /> Save all</button>
@@ -250,6 +271,13 @@ export default function AdminPage() {
             <RegistrationsAdmin registrations={registrations} />
           </TabsContent>
 
+          <TabsContent value="fellowship" className="mt-6">
+            <FellowshipAdmin
+              applications={submissions.filter((x) => x.type === "research_fellowship")}
+              reload={async () => setSubmissions(await submissionsApi.list())}
+            />
+          </TabsContent>
+
           <TabsContent value="submissions" className="mt-6">
             <SubmissionsAdmin submissions={submissions} reload={async () => setSubmissions(await submissionsApi.list())} />
           </TabsContent>
@@ -264,6 +292,56 @@ function F({ label, children, full }) {
     <div className={full ? "md:col-span-2" : ""}>
       <Label className="text-xs uppercase tracking-wider font-semibold text-black/70">{label}</Label>
       <div className="mt-1.5">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Published papers shown on /research. One row per paper; `url` can stay empty
+ * while a paper is accepted but not yet online, and the page then lists it
+ * without a link.
+ */
+function PapersEditor({ content, setContent }) {
+  const papers = content.research_papers || [];
+  const update = (i, k, v) => {
+    const arr = [...papers]; arr[i] = { ...arr[i], [k]: v }; setContent({ ...content, research_papers: arr });
+  };
+  const add = () =>
+    setContent({ ...content, research_papers: [...papers, { title: "", author: "", track: "A", journal: "", url: "" }] });
+  const remove = (i) => setContent({ ...content, research_papers: papers.filter((_, idx) => idx !== i) });
+
+  return (
+    <div className="mt-8">
+      <div className="flex items-center justify-between">
+        <div className="eyebrow">
+          Published papers{" "}
+          <span className="normal-case tracking-normal font-normal text-[10px] text-black/40">
+            (listed on the Research page)
+          </span>
+        </div>
+        <button onClick={add} className="btn-outline-dark text-xs" data-testid="add-research-paper">
+          <Plus size={12} /> Add paper
+        </button>
+      </div>
+      {papers.length === 0 && (
+        <p className="text-xs text-black/40 mt-2">None yet. The Research page shows an empty-state note until one is added.</p>
+      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+        {papers.map((p, i) => (
+          <div key={i} className="border border-black/10 p-4 relative">
+            <button onClick={() => remove(i)} className="absolute top-2 right-2 text-black/40 hover:text-[var(--scale-crimson)]">
+              <Trash2 size={14} />
+            </button>
+            <Input className="mb-2 font-semibold" value={p.title || ""} onChange={(e) => update(i, "title", e.target.value)} placeholder="Paper title" />
+            <Input className="mb-2" value={p.author || ""} onChange={(e) => update(i, "author", e.target.value)} placeholder="Author (the Fellow)" />
+            <div className="flex gap-2 mb-2">
+              <Input className="w-20" value={p.track || ""} onChange={(e) => update(i, "track", e.target.value)} placeholder="Track" />
+              <Input value={p.journal || ""} onChange={(e) => update(i, "journal", e.target.value)} placeholder="Journal" />
+            </div>
+            <Input value={p.url || ""} onChange={(e) => update(i, "url", e.target.value)} placeholder="Link (optional)" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1158,6 +1236,109 @@ function RegistrationsAdmin({ registrations }) {
   );
 }
 
+/**
+ * Research Fellowship applications. They are ordinary submissions of type
+ * "research_fellowship" (so they also appear in Other Submissions), but every
+ * one has the same six fields, so they are worth a table rather than a JSON
+ * dump - and a CSV, which is what shortlisting actually gets done in.
+ */
+const FELLOWSHIP_COLUMNS = [
+  ["name", "Name"],
+  ["grade", "Grade"],
+  ["email", "Email"],
+  ["school", "School"],
+  ["location", "Location"],
+  ["track", "Track"],
+];
+
+function FellowshipAdmin({ applications, reload }) {
+  const remove = async (id) => {
+    if (!window.confirm("Delete this application?")) return;
+    await submissionsApi.remove(id);
+    reload();
+  };
+
+  const exportCsv = () => {
+    const header = [...FELLOWSHIP_COLUMNS.map(([, label]) => label), "Submitted"];
+    const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = applications.map((a) => [
+      ...FELLOWSHIP_COLUMNS.map(([key]) => cell(a.data?.[key])),
+      cell(new Date(a.created_at).toLocaleString()),
+    ].join(","));
+    const csv = [header.map(cell).join(","), ...rows].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "research-fellowship-applications.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="bg-white p-6 border border-black/10" data-testid="fellowship-admin">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+        <div>
+          <h2 className="font-serif font-bold text-2xl">Research Fellowship applications</h2>
+          <p className="text-sm text-black/55 mt-1">
+            Everything submitted through the form on the Research page.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={reload} className="btn-outline-dark text-xs"><RefreshCw size={12} /> Reload</button>
+          {applications.length > 0 && (
+            <button onClick={exportCsv} className="btn-crimson text-xs" data-testid="fellowship-export">
+              <Download size={12} /> Export CSV
+            </button>
+          )}
+        </div>
+      </div>
+
+      {applications.length === 0 ? (
+        <div className="text-sm text-black/60">No applications yet.</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm" data-testid="fellowship-table">
+            <thead>
+              <tr className="text-left text-[10px] uppercase tracking-[0.2em] text-black/50 border-b border-black/10">
+                {FELLOWSHIP_COLUMNS.map(([key, label]) => (
+                  <th key={key} className="py-2 pr-4 font-bold">{label}</th>
+                ))}
+                <th className="py-2 pr-4 font-bold">Submitted</th>
+                <th className="py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {applications.map((a) => (
+                <tr key={a.id} className="border-b border-black/5 align-top" data-testid={`fellowship-row-${a.id}`}>
+                  {FELLOWSHIP_COLUMNS.map(([key]) => (
+                    <td key={key} className="py-2.5 pr-4">
+                      {key === "email" ? (
+                        <a href={`mailto:${a.data?.email}`} className="text-[var(--scale-crimson)] hover:underline">
+                          {a.data?.email}
+                        </a>
+                      ) : (
+                        a.data?.[key] || <span className="text-black/30">—</span>
+                      )}
+                    </td>
+                  ))}
+                  <td className="py-2.5 pr-4 text-black/50 whitespace-nowrap">
+                    {new Date(a.created_at).toLocaleDateString()}
+                  </td>
+                  <td className="py-2.5">
+                    <button onClick={() => remove(a.id)} className="text-black/40 hover:text-[var(--scale-crimson)]">
+                      <Trash2 size={14} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SubmissionsAdmin({ submissions, reload }) {
   const [filter, setFilter] = useState("all");
   const remove = async (id) => { if (!window.confirm("Delete?")) return; await submissionsApi.remove(id); reload(); };
@@ -1189,6 +1370,7 @@ function SubmissionsAdmin({ submissions, reload }) {
             <SelectItem value="contact">Contact</SelectItem>
             <SelectItem value="registration">Registrations</SelectItem>
             <SelectItem value="event_scholarship">Event scholarships</SelectItem>
+            <SelectItem value="research_fellowship">Research Fellowship</SelectItem>
           </SelectContent>
         </Select>
       </div>

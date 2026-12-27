@@ -46,6 +46,7 @@ export const sessionsApi = {
 export const formsApi = {
   contact: (payload) => api.post("/forms/contact", payload).then((r) => r.data),
   eventScholarship: (payload) => api.post("/forms/event-scholarship", payload).then((r) => r.data),
+  researchFellowship: (payload) => api.post("/forms/research-fellowship", payload).then((r) => r.data),
 };
 
 export const uploadsApi = {

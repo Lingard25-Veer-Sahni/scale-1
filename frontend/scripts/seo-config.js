@@ -56,6 +56,11 @@ const ROUTES = {
     description:
       "Free, self-paced SCALE courses for school students. Each lesson has a video, slides, a written summary and a quiz. No fees and no paid upgrades.",
   },
+  "/research": {
+    title: "SCALE Research Fellowship | Write and Publish a Research Paper",
+    description:
+      "The SCALE Research Fellowship takes school students from a question to a finished paper in business, economics or econometrics, then helps submit it to a journal.",
+  },
   "/apply": {
     title: "Apply to be a SCALE Member | Chapter Heads & Volunteers",
     description:

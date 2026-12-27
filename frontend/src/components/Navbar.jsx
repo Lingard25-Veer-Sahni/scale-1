@@ -6,7 +6,6 @@ import { LOGO_URL } from "../lib/brand";
 
 const NAV_ITEMS = [
   { label: "Home", anchor: "#home" },
-  { label: "What is SCALE", anchor: "#about" },
   { label: "Events", anchor: "#events" },
   { label: "Contact", anchor: "#contact" },
 ];
@@ -14,6 +13,7 @@ const NAV_ITEMS = [
 const NAV_ROUTES = [
   { label: "Community", to: "/community", visibleKey: "community_page_visible" },
   { label: "Courses", to: "/courses", visibleKey: "courses_page_visible" },
+  { label: "Research", to: "/research", visibleKey: "research_page_visible" },
   { label: "Apply", to: "/apply", visibleKey: "apply_page_visible" },
 ];
 
@@ -66,8 +66,8 @@ export default function Navbar() {
           <span className="hidden md:inline font-serif font-bold text-white text-lg tracking-wider">SCALE</span>
         </Link>
 
-        {/* Tighter spacing at the lg breakpoint: with Community, Courses and
-            Apply in the bar there is no room for the full gap until xl. */}
+        {/* Tighter spacing until xl: with Community, Courses, Research and
+            Apply in the bar there is no room for the full gap at lg. */}
         <div className="hidden lg:flex items-center gap-5 xl:gap-8">
           {NAV_ITEMS.map((it) => (
             <button

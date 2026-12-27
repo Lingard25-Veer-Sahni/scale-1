@@ -1,6 +1,6 @@
 import React from "react";
 import "./App.css";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AppProvider } from "./context/AppContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -18,6 +18,7 @@ import CommunityPage from "./pages/CommunityPage";
 import TeamPage from "./pages/TeamPage";
 import CoursesPage from "./pages/CoursesPage";
 import ApplyPage from "./pages/ApplyPage";
+import ResearchPage from "./pages/ResearchPage";
 import CourseLearnPage from "./pages/CourseLearnPage";
 import { Toaster } from "sonner";
 import { initReveal } from "./lib/reveal";
@@ -60,6 +61,10 @@ function App() {
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/our-team" element={<TeamPage />} />
               <Route path="/apply" element={<ApplyPage />} />
+              <Route path="/research" element={<ResearchPage />} />
+              {/* The fellowship carousel prints scale-national.com/published.
+                  The list lives on the research page, so that URL lands on it. */}
+              <Route path="/published" element={<Navigate to="/research#published" replace />} />
               <Route path="/courses" element={<CoursesPage />} />
               <Route path="/courses/:slug" element={<CourseLearnPage />} />
               <Route path="/p/:slug" element={<CustomPage />} />

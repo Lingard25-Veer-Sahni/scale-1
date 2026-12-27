@@ -362,13 +362,13 @@ function breadcrumb(trail) {
 function navHtml(content) {
   const links = [
     `<a href="/">Home</a>`,
-    `<a href="/#about">What is SCALE</a>`,
     `<a href="/#events">Events</a>`,
     `<a href="/#contact">Contact</a>`,
   ];
   // Mirror the live nav: hidden pages are not linked for visitors.
   if (content.community_page_visible !== false) links.push(`<a href="/community">Community</a>`);
   if (content.courses_page_visible !== false) links.push(`<a href="/courses">Courses</a>`);
+  if (content.research_page_visible !== false) links.push(`<a href="/research">Research</a>`);
   if (content.apply_page_visible !== false) links.push(`<a href="/apply">Apply</a>`);
   return `<nav aria-label="Main"><a href="/">SCALE</a>${links.join("")}</nav>`;
 }
@@ -501,6 +501,87 @@ ${content.courses_eyebrow ? `<p>${esc(content.courses_eyebrow)}</p>` : ""}
 <h1>${esc(content.courses_headline || "SCALE courses")}</h1>
 ${paragraphs(content.courses_about)}
 ${items ? `<ul>${items}</ul>` : ""}
+</main>
+${footerHtml(content)}
+</div>`;
+}
+
+/**
+ * The published papers list, or the same empty-state sentence the page shows.
+ * A paper with no url is listed as plain text, which is what an accepted but
+ * not-yet-online paper looks like.
+ */
+function papersHtml(papers) {
+  const rows = (Array.isArray(papers) ? papers : []).filter((p) => p && p.title);
+  if (rows.length === 0) {
+    return "<p>No papers listed yet. The first Fellows' papers will appear here as journals accept them.</p>";
+  }
+  return `<ul>
+${rows
+  .map((p) => {
+    const name = p.url
+      ? `<a href="${esc(p.url)}" rel="nofollow">${esc(p.title)}</a>`
+      : esc(p.title);
+    const meta = [p.author, p.journal, p.track ? `Track ${p.track}` : ""]
+      .filter(Boolean)
+      .map((t) => esc(t))
+      .join(" &middot; ");
+    return `<li><h3>${name}</h3>${meta ? `<p>${meta}</p>` : ""}</li>`;
+  })
+  .join("\n")}
+</ul>`;
+}
+
+/**
+ * The SCALE Research Fellowship page. The reel is a <video>, which a crawler
+ * cannot read, so everything the deck says - the tracks, the steps, the mentor
+ * line, the journal caveat - is in the prerendered HTML as text. Copy is kept
+ * in step with src/pages/ResearchPage.jsx by hand; both come from the same
+ * fellowship carousel deck.
+ */
+function researchBody(content) {
+  return `<div data-prerender="1">
+${navHtml(content)}
+<main>
+${content.research_eyebrow ? `<p>${esc(content.research_eyebrow)}</p>` : ""}
+<h1>${esc(content.research_headline || "The SCALE Research Fellowship")}</h1>
+${paragraphs(content.research_about)}
+<p>Online &middot; Classes 9-12 &middot; Three tracks</p>
+<section>
+<h2>Three tracks. One paper.</h2>
+<ul>
+<li><h3>Track A: Entrepreneurship &amp; Business</h3><p>How ventures start, compete and grow.</p></li>
+<li><h3>Track B: Economics</h3><p>How markets, firms and governments make choices.</p></li>
+<li><h3>Track C: Econometrics</h3><p>How data tests what we think is true.</p></li>
+</ul>
+</section>
+<section>
+<h2>From a question to a paper</h2>
+<ol>
+<li><h3>Pick your track</h3><p>Business, Economics or Econometrics.</p></li>
+<li><h3>Learn the method</h3><p>Live sessions on how research is done.</p></li>
+<li><h3>Write your paper</h3><p>Question, sources, analysis, findings.</p></li>
+<li><h3>Submit to a journal</h3><p>We help you edit, format and send it.</p></li>
+</ol>
+</section>
+<section>
+<h2>Your mentor</h2>
+<p>Every Fellow works with a student whose own research is already published.</p>
+</section>
+<section>
+<h2>What you leave with</h2>
+<p>Your own research paper. When a journal accepts a Fellow's paper, it is listed on the SCALE published papers page. Publication depends on each journal's own review.</p>
+</section>
+<section id="published">
+<h2>Get published. Get listed.</h2>
+<p>When a journal accepts a Fellow's paper, it is listed here. Publication depends on each journal's own review.</p>
+${papersHtml(content.research_papers)}
+</section>
+<section id="apply">
+<h2>Apply now</h2>
+<p>Online &middot; Classes 9-12 &middot; Three tracks</p>
+<p>Applications are made on this page: name, grade, email, school, location and the track you want to write in.</p>
+</section>
 </main>
 ${footerHtml(content)}
 </div>`;
@@ -834,6 +915,50 @@ async function main() {
     writeFileEnsured(`${route.replace(/^\//, "")}/index.html`, noindexShell);
   }
 
+  /* --------------------------------------------------------- research page */
+
+  // Same rule as the apply page: hidden means the URL still resolves (for an
+  // admin) but gets the noindex shell and stays out of the sitemap.
+  if (content.research_page_visible !== false) {
+    const meta = ROUTES["/research"];
+    writeFileEnsured(
+      "research/index.html",
+      composePage(template, {
+        title: meta.title,
+        description: meta.description,
+        canonicalPath: "/research",
+        bodyHtml: researchBody(content),
+        jsonLd: [
+          {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: content.research_headline || "The SCALE Research Fellowship",
+            description: metaText(content.research_about, 300),
+            url: `${SITE}/research`,
+            isPartOf: { "@id": `${SITE}/#website` },
+            publisher: { "@id": `${SITE}/#organization` },
+            about: { "@id": `${SITE}/#organization` },
+            inLanguage: "en",
+          },
+          breadcrumb([
+            { name: "Home", path: "/" },
+            { name: "Research", path: "/research" },
+          ]),
+        ],
+      })
+    );
+    addToSitemap("/research", "0.8", "monthly");
+  } else {
+    log("  research page is hidden in admin settings: writing a noindex shell");
+    writeFileEnsured("research/index.html", noindexShell);
+  }
+
+  // The carousel prints scale-national.com/published. There is no page of that
+  // name - the list is a section of /research - so the URL gets the app shell,
+  // which boots and redirects to /research#published. noindex, and not in the
+  // sitemap, so only /research is ever the indexed address for that content.
+  writeFileEnsured("published/index.html", noindexShell);
+
   /* ------------------------------------------------------------ apply page */
 
   // Hidden in the Content tab? The route still has to resolve (an admin needs
@@ -987,6 +1112,14 @@ ${eventLines || "- No events are currently listed."}
 
 ${courseLines || "- No courses are currently listed."}
 
+## Research
+
+${
+  content.research_page_visible !== false
+    ? `- [The SCALE Research Fellowship](${SITE}/research): school students write a research paper in entrepreneurship and business, economics or econometrics, with a mentor whose own work is published, then submit it to a journal. Online, classes 9-12. Publication depends on each journal's own review.`
+    : "- No research programme is currently listed."
+}
+
 ## Join SCALE
 ${
   content.apply_page_visible !== false
@@ -1011,4 +1144,4 @@ if (require.main === module) {
   main().catch((err) => fail(err && err.stack ? err.stack : String(err)));
 }
 
-module.exports = { composePage, homeBody, coursesBody, courseBody, eventBody, applyBody, dedupeTexts };
+module.exports = { composePage, homeBody, coursesBody, courseBody, eventBody, applyBody, researchBody, dedupeTexts };
