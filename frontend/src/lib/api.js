@@ -80,6 +80,13 @@ export const submissionsApi = {
   remove: (id) => api.delete(`/submissions/${id}`).then((r) => r.data),
 };
 
+// Responses to the Tally form behind /apply. Read back through our own
+// backend rather than from the browser, so the Tally API key stays server-side.
+export const tallyApi = {
+  list: (refresh = false) =>
+    api.get("/tally/submissions", { params: refresh ? { refresh: true } : {} }).then((r) => r.data),
+};
+
 export const paymentsApi = {
   createOrder: (registration_id) =>
     api.post("/payments/create-order", { registration_id }).then((r) => r.data),

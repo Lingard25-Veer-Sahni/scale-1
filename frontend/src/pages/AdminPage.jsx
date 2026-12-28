@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useApp } from "../context/AppContext";
-import { contentApi, themeApi, eventsApi, sessionsApi, submissionsApi, registrationsApi, pagesApi, eventMaterialsApi, eventSubmissionsApi, communityApi, teamApi, uploadsApi } from "../lib/api";
+import { contentApi, themeApi, eventsApi, sessionsApi, submissionsApi, registrationsApi, pagesApi, eventMaterialsApi, eventSubmissionsApi, communityApi, teamApi, uploadsApi, tallyApi } from "../lib/api";
 import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
@@ -26,6 +26,10 @@ export default function AdminPage() {
   const [community, setCommunity] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  // null while in flight; otherwise the payload from our own backend, which
+  // says whether the Tally integration is configured at all.
+  const [tally, setTally] = useState(null);
+  const [tallyError, setTallyError] = useState(null);
 
   useEffect(() => {
     if (!user) { navigate("/login", { state: { from: "/admin" } }); return; }
@@ -45,6 +49,19 @@ export default function AdminPage() {
       setCommunity(comm); setTeamMembers(team);
     } catch { toast.error("Failed to load admin data."); }
     finally { setLoading(false); }
+    loadTally();
+  };
+
+  // Deliberately not awaited by loadAll: this is the one call that leaves our
+  // own servers, so it is the one most likely to be slow or to fail.
+  const loadTally = async (refresh = false) => {
+    setTally(null);
+    setTallyError(null);
+    try {
+      setTally(await tallyApi.list(refresh));
+    } catch (e) {
+      setTallyError(e?.response?.data?.detail || "Could not reach Tally. Try again in a moment.");
+    }
   };
 
   if (loading || !content) {
@@ -98,6 +115,9 @@ export default function AdminPage() {
             <TabsTrigger value="registrations" data-testid="tab-registrations">Registrations ({registrations.length})</TabsTrigger>
             <TabsTrigger value="fellowship" data-testid="tab-fellowship">
               Fellowship ({submissions.filter((x) => x.type === "research_fellowship").length})
+            </TabsTrigger>
+            <TabsTrigger value="applications" data-testid="tab-applications">
+              Applications{tally?.configured ? ` (${tally.submissions.length})` : ""}
             </TabsTrigger>
             <TabsTrigger value="submissions" data-testid="tab-submissions">Other Submissions ({submissions.length})</TabsTrigger>
           </TabsList>
@@ -276,6 +296,10 @@ export default function AdminPage() {
               applications={submissions.filter((x) => x.type === "research_fellowship")}
               reload={async () => setSubmissions(await submissionsApi.list())}
             />
+          </TabsContent>
+
+          <TabsContent value="applications" className="mt-6">
+            <TallyAdmin data={tally} error={tallyError} reload={() => loadTally(true)} />
           </TabsContent>
 
           <TabsContent value="submissions" className="mt-6">
@@ -1250,6 +1274,184 @@ const FELLOWSHIP_COLUMNS = [
   ["location", "Location"],
   ["track", "Track"],
 ];
+
+/* ---------------- Tally applications (the form behind /apply) ---------------
+ * These responses live at Tally, not in our database, so this tab is a
+ * read-only view of them: our backend reads them back through Tally's API
+ * and hands them over already flattened into columns and rows. Editing and
+ * deleting still happen at Tally, which is what the link in the corner is
+ * for. The columns come from the form itself, so re-wording a question or
+ * adding one needs no change here.
+ */
+const TALLY_SETUP = {
+  no_api_key: {
+    title: "Connect the Tally form",
+    body: "Applications submitted on /apply are stored at Tally. Add an API key to the backend and they will show up here.",
+    steps: [
+      "In Tally, open Settings \u2192 API keys and create a key (any name, e.g. \u201cSCALE website\u201d). Tally shows it once \u2014 copy it then.",
+      "In the Render dashboard, open the backend service \u2192 Environment, add TALLY_API_KEY with that value, and save.",
+      "Render redeploys automatically. Come back here and hit Reload.",
+    ],
+  },
+  unauthorized: {
+    title: "Tally rejected the API key",
+    body: "The backend has a TALLY_API_KEY, but Tally will not accept it \u2014 it was probably revoked, mistyped, or belongs to another account.",
+    steps: [
+      "In Tally, open Settings \u2192 API keys and check the key is still listed.",
+      "Create a fresh key and replace TALLY_API_KEY in the backend service\u2019s Environment on Render.",
+    ],
+  },
+  form_not_found: {
+    title: "Tally cannot find that form",
+    body: "The API key works, but the form id the backend is asking for does not exist on this Tally account.",
+    steps: [
+      "Check the form id in the embed link on the Apply page \u2014 it is the part after tally.so/embed/.",
+      "Set TALLY_FORM_ID in the backend service\u2019s Environment on Render if it differs from the default.",
+    ],
+  },
+};
+
+function TallySetupNotice({ reason, formId }) {
+  const copy = TALLY_SETUP[reason] || TALLY_SETUP.no_api_key;
+  return (
+    <div className="border border-black/10 bg-[var(--scale-offwhite)] p-5" data-testid="tally-setup">
+      <h3 className="font-serif font-bold text-lg">{copy.title}</h3>
+      <p className="text-sm text-black/60 mt-1.5 max-w-2xl">{copy.body}</p>
+      <ol className="mt-4 space-y-2 text-sm text-black/75 max-w-2xl">
+        {copy.steps.map((step, i) => (
+          <li key={i} className="flex gap-3">
+            <span className="font-bold text-[var(--scale-crimson)] shrink-0">{i + 1}.</span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-black/45 mt-4">
+        Nothing is sent to Tally from the browser: the key stays on the backend, and this tab only reads.
+        Form id in use: <code className="font-mono">{formId || "\u2014"}</code>
+      </p>
+    </div>
+  );
+}
+
+function TallyAdmin({ data, error, reload }) {
+  const columns = data?.questions || [];
+  const rows = data?.submissions || [];
+
+  const exportCsv = () => {
+    const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const header = [...columns.map((q) => q.title), "Submitted", "Status"].map(cell).join(",");
+    const body = rows.map((r) => [
+      ...columns.map((q) => cell(r.answers?.[q.id])),
+      cell(r.submitted_at ? new Date(r.submitted_at).toLocaleString() : ""),
+      cell(r.completed ? "Completed" : "Partial"),
+    ].join(","));
+    const csv = [header, ...body].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "scale-applications.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="bg-white p-6 border border-black/10" data-testid="tally-admin">
+      <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+        <div>
+          <h2 className="font-serif font-bold text-2xl">Membership applications</h2>
+          <p className="text-sm text-black/55 mt-1">
+            Chapter heads and volunteers, from the form on the Apply page. Read live from Tally.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={reload} className="btn-outline-dark text-xs" data-testid="tally-reload">
+            <RefreshCw size={12} /> Reload
+          </button>
+          {data?.configured && (
+            <>
+              <a
+                href={data.form_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-outline-dark text-xs"
+              >
+                <ExternalLink size={12} /> Open in Tally
+              </a>
+              {rows.length > 0 && (
+                <button onClick={exportCsv} className="btn-crimson text-xs" data-testid="tally-export">
+                  <Download size={12} /> Export CSV
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {error ? (
+        <div className="text-sm text-[var(--scale-crimson)]" data-testid="tally-error">{error}</div>
+      ) : !data ? (
+        <div className="text-sm text-black/50">Loading applications from Tally…</div>
+      ) : !data.configured ? (
+        <TallySetupNotice reason={data.reason} formId={data.form_id} />
+      ) : rows.length === 0 ? (
+        <div className="text-sm text-black/60">No applications yet.</div>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="tally-table">
+              <thead>
+                <tr className="text-left text-[10px] uppercase tracking-[0.2em] text-black/50 border-b border-black/10">
+                  {columns.map((q) => (
+                    <th key={q.id} className="py-2 pr-4 font-bold align-bottom">{q.title}</th>
+                  ))}
+                  <th className="py-2 pr-4 font-bold align-bottom">Submitted</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-b border-black/5 align-top" data-testid={`tally-row-${r.id}`}>
+                    {columns.map((q) => {
+                      const value = r.answers?.[q.id];
+                      const isEmail = typeof value === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+                      return (
+                        <td key={q.id} className="py-2.5 pr-4 max-w-[26ch]" title={value || ""}>
+                          {!value ? (
+                            <span className="text-black/30">—</span>
+                          ) : isEmail ? (
+                            <a href={`mailto:${value}`} className="text-[var(--scale-crimson)] hover:underline break-all">
+                              {value}
+                            </a>
+                          ) : (
+                            <span className="line-clamp-3 whitespace-pre-wrap">{value}</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="py-2.5 pr-4 text-black/50 whitespace-nowrap">
+                      {r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : "\u2014"}
+                      {!r.completed && (
+                        <span className="ml-2 text-[10px] uppercase tracking-wider text-black/40 border border-black/15 px-1.5 py-0.5">
+                          partial
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-black/45 mt-4">
+            {rows.length} response{rows.length === 1 ? "" : "s"}
+            {data.totals?.partial ? ` (${data.totals.partial} unfinished)` : ""}.
+            {data.cached ? " Cached for up to a minute \u2014 Reload fetches again." : ""}
+            {data.truncated ? " Showing the first 1000; open Tally for the rest." : ""}
+            {" "}Edit or delete a response in Tally.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
 
 function FellowshipAdmin({ applications, reload }) {
   const remove = async (id) => {

@@ -11,6 +11,7 @@ import secrets
 import logging
 import uuid
 import requests
+import httpx
 import bcrypt
 import jwt
 from pathlib import Path
@@ -1923,6 +1924,165 @@ async def list_submissions(_admin: dict = Depends(require_admin)):
 async def delete_submission(sid: str, _admin: dict = Depends(require_admin)):
     await db.submissions.delete_one({"id": sid})
     return {"ok": True}
+
+
+# ===================== Tally form responses =====================
+# The /apply form is a Tally form rather than one of ours, so its responses
+# live in Tally, not in this database. Rather than ask an admin to keep a
+# second login, we read them back through Tally's API and show them in the
+# admin area beside our own submissions.
+#
+# Read-only: nothing here writes to Tally. Needs TALLY_API_KEY in the
+# environment (Tally > Settings > API keys). Without it the endpoint reports
+# itself as unconfigured and the admin page explains what to add, which is
+# why a missing key is a 200 and not an error.
+TALLY_API_BASE = "https://api.tally.so"
+# Pin the API version, so a later change at Tally's end cannot quietly
+# reshape the response. 2025-02-01 is the version that added pagination
+# metadata to the list endpoints.
+TALLY_API_VERSION = "2025-02-01"
+# The form behind /apply. Must match the embed in frontend/src/pages/ApplyPage.jsx.
+TALLY_FORM_ID = (os.environ.get("TALLY_FORM_ID") or "9NdL2E").strip()
+# Tally allows 100 requests a minute and the admin page refetches on every
+# visit to the tab, so hold the last answer briefly.
+_TALLY_CACHE: dict = {"at": None, "payload": None}
+_TALLY_CACHE_SECONDS = 60
+
+
+def _tally_answer_text(resp: dict) -> str:
+    """One response as a single line of text.
+
+    Tally hands us both `answer` (typed: a string, a number, a list of option
+    ids, ...) and `formattedAnswer` (the same thing as the form would show
+    it). We want the second wherever it exists - it already resolves a
+    multiple-choice answer to the option's label, which `answer` does not.
+    """
+    formatted = resp.get("formattedAnswer")
+    if isinstance(formatted, str) and formatted.strip():
+        return formatted.strip()
+
+    def render(value) -> str:
+        if value is None:
+            return ""
+        if isinstance(value, bool):
+            return "Yes" if value else "No"
+        if isinstance(value, (int, float)):
+            return str(value)
+        if isinstance(value, str):
+            return value.strip()
+        if isinstance(value, list):
+            return ", ".join(x for x in (render(v) for v in value) if x)
+        if isinstance(value, dict):
+            for key in ("text", "label", "title", "name", "value", "url"):
+                if isinstance(value.get(key), str) and value[key].strip():
+                    return value[key].strip()
+            return ""
+        return str(value)
+
+    return render(resp.get("answer"))
+
+
+async def _fetch_tally_submissions() -> dict:
+    """Everything submitted to the Tally form, flattened for the admin table.
+
+    Returns the same shape whether or not the integration is set up: the
+    `configured` flag and, when it is False, a `reason` the admin page turns
+    into setup instructions.
+    """
+    api_key = (os.environ.get("TALLY_API_KEY") or "").strip()
+    if not api_key:
+        return {"configured": False, "reason": "no_api_key", "form_id": TALLY_FORM_ID}
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "tally-version": TALLY_API_VERSION,
+    }
+    url = f"{TALLY_API_BASE}/forms/{TALLY_FORM_ID}/submissions"
+
+    questions: List[dict] = []
+    rows: List[dict] = []
+    totals: dict = {}
+    truncated = False
+    # 10 pages of 100 is 1000 responses, far more than this form will see,
+    # and it bounds the work if something ever goes wrong upstream.
+    max_pages = 10
+
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        for page in range(1, max_pages + 1):
+            r = await client.get(url, headers=headers,
+                                 params={"page": page, "limit": 100, "filter": "all"})
+            if r.status_code in (401, 403):
+                return {"configured": False, "reason": "unauthorized", "form_id": TALLY_FORM_ID}
+            if r.status_code == 404:
+                return {"configured": False, "reason": "form_not_found", "form_id": TALLY_FORM_ID}
+            if r.status_code == 429:
+                raise HTTPException(status_code=429,
+                                    detail="Tally is rate limiting us. Try again in a minute.")
+            if r.status_code >= 400:
+                logger.warning("Tally API %s on page %s: %s", r.status_code, page, r.text[:300])
+                raise HTTPException(status_code=502, detail=f"Tally API error {r.status_code}")
+
+            data = r.json()
+            if page == 1:
+                totals = data.get("totalNumberOfSubmissionsPerFilter") or {}
+                for q in data.get("questions") or []:
+                    if q.get("isDeleted"):
+                        continue
+                    questions.append({
+                        "id": q.get("id"),
+                        "title": (q.get("title") or "").strip() or "Untitled question",
+                        "type": q.get("type"),
+                    })
+
+            for sub in data.get("submissions") or []:
+                answers = {}
+                for resp in sub.get("responses") or []:
+                    text = _tally_answer_text(resp)
+                    if text:
+                        answers[resp.get("questionId")] = text
+                rows.append({
+                    "id": sub.get("id"),
+                    "submitted_at": sub.get("submittedAt"),
+                    "completed": bool(sub.get("isCompleted")),
+                    "answers": answers,
+                })
+
+            if not data.get("hasMore"):
+                break
+            if page == max_pages:
+                truncated = True
+
+    # Drop questions nobody ever answered - a Tally form carries layout
+    # blocks and hidden fields through this list too, and an always-empty
+    # column is just noise in the table.
+    answered = {qid for row in rows for qid in row["answers"]}
+    questions = [q for q in questions if q["id"] in answered]
+
+    return {
+        "configured": True,
+        "form_id": TALLY_FORM_ID,
+        "form_url": f"https://tally.so/forms/{TALLY_FORM_ID}/submissions",
+        "questions": questions,
+        "submissions": rows,
+        "totals": totals,
+        "truncated": truncated,
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@api_router.get("/tally/submissions")
+async def list_tally_submissions(refresh: bool = False, _admin: dict = Depends(require_admin)):
+    now = datetime.now(timezone.utc)
+    cached_at = _TALLY_CACHE["at"]
+    if (not refresh and cached_at
+            and (now - cached_at).total_seconds() < _TALLY_CACHE_SECONDS
+            and _TALLY_CACHE["payload"]):
+        return {**_TALLY_CACHE["payload"], "cached": True}
+
+    payload = await _fetch_tally_submissions()
+    _TALLY_CACHE["at"] = now
+    _TALLY_CACHE["payload"] = payload
+    return {**payload, "cached": False}
 
 
 # ===================== Event materials + post-registration hub =====================
