@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useApp } from "../context/AppContext";
-import { contentApi, themeApi, eventsApi, sessionsApi, submissionsApi, registrationsApi, pagesApi, eventMaterialsApi, eventSubmissionsApi, communityApi, teamApi, uploadsApi, tallyApi } from "../lib/api";
+import { contentApi, themeApi, eventsApi, sessionsApi, submissionsApi, registrationsApi, pagesApi, eventMaterialsApi, eventSubmissionsApi, communityApi, teamApi, uploadsApi, tallyApi, enrollmentsApi } from "../lib/api";
 import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { Label } from "../components/ui/label";
@@ -25,6 +25,7 @@ export default function AdminPage() {
   const [pages, setPages] = useState([]);
   const [community, setCommunity] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
+  const [courseStudents, setCourseStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   // null while in flight; otherwise the payload from our own backend, which
   // says whether the Tally integration is configured at all.
@@ -41,12 +42,13 @@ export default function AdminPage() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [c, t, e, s, subs, regs, comm, team] = await Promise.all([
+      const [c, t, e, s, subs, regs, comm, team, enrolled] = await Promise.all([
         contentApi.get(), themeApi.get(), eventsApi.list(), sessionsApi.list(),
         submissionsApi.list(), registrationsApi.list(), communityApi.list(), teamApi.list(),
+        enrollmentsApi.list(),
       ]);
       setContent(c); setTheme(t); setEvents(e); setSessions(s); setSubmissions(subs); setRegistrations(regs);
-      setCommunity(comm); setTeamMembers(team);
+      setCommunity(comm); setTeamMembers(team); setCourseStudents(enrolled);
     } catch { toast.error("Failed to load admin data."); }
     finally { setLoading(false); }
     loadTally();
@@ -112,6 +114,9 @@ export default function AdminPage() {
             <TabsTrigger value="team" data-testid="tab-team">Team</TabsTrigger>
             <TabsTrigger value="sessions" data-testid="tab-sessions">Sessions</TabsTrigger>
             <TabsTrigger value="theme" data-testid="tab-theme">Theme</TabsTrigger>
+            <TabsTrigger value="students" data-testid="tab-students">
+              Students ({countCourseStudents(courseStudents)})
+            </TabsTrigger>
             <TabsTrigger value="registrations" data-testid="tab-registrations">Registrations ({registrations.length})</TabsTrigger>
             <TabsTrigger value="fellowship" data-testid="tab-fellowship">
               Fellowship ({submissions.filter((x) => x.type === "research_fellowship").length})
@@ -285,6 +290,10 @@ export default function AdminPage() {
                 ))}
               </div>
             </div>
+          </TabsContent>
+
+          <TabsContent value="students" className="mt-6">
+            <StudentsAdmin courses={courseStudents} reload={loadAll} />
           </TabsContent>
 
           <TabsContent value="registrations" className="mt-6">
@@ -1274,6 +1283,147 @@ const FELLOWSHIP_COLUMNS = [
   ["location", "Location"],
   ["track", "Track"],
 ];
+
+/* ---------------- Course students ------------------------------------------
+ * Who is actually taking each course, by name. The figure on the public
+ * course page is deliberately not this number - it adds the course's
+ * starting figure (enrolled_base) - so this tab shows the real sign-ups and
+ * notes the difference where there is one.
+ */
+
+// One person can take more than one course, so the tab's badge counts people,
+// not enrolments. Email is the identity: learner signup upserts on it.
+function countCourseStudents(courses) {
+  const seen = new Set();
+  (courses || []).forEach((c) => (c.learners || []).forEach((p) => seen.add(p.email || p.learner_id)));
+  return seen.size;
+}
+
+const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString() : null);
+
+function StudentsAdmin({ courses, reload }) {
+  const withAnyone = (courses || []).filter((c) => (c.learners || []).length > 0);
+  const totalEnrolments = (courses || []).reduce((n, c) => n + (c.learners?.length || 0), 0);
+  const people = countCourseStudents(courses);
+
+  const exportCsv = () => {
+    const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const header = ["Course", "Name", "Email", "Enrolled", "Lessons passed", "Lessons in course",
+      "Completed", "Last active"].map(cell).join(",");
+    const body = [];
+    (courses || []).forEach((c) => (c.learners || []).forEach((p) => body.push([
+      cell(c.title), cell(p.name), cell(p.email), cell(shortDate(p.enrolled_at)),
+      cell(p.lessons_passed), cell(p.lesson_count),
+      cell(p.completed_at ? shortDate(p.completed_at) : "No"), cell(shortDate(p.last_active_at)),
+    ].join(","))));
+    const url = URL.createObjectURL(new Blob([[header, ...body].join("\n")],
+      { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "scale-course-students.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="bg-white p-6 border border-black/10" data-testid="students-admin">
+      <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
+        <div>
+          <h2 className="font-serif font-bold text-2xl">Students enrolled in courses</h2>
+          <p className="text-sm text-black/55 mt-1">
+            {people === 0
+              ? "Nobody has signed up to a course yet."
+              : `${people} ${people === 1 ? "person" : "people"}, ${totalEnrolments} ${totalEnrolments === 1 ? "enrolment" : "enrolments"} in all.`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={reload} className="btn-outline-dark text-xs"><RefreshCw size={12} /> Reload</button>
+          {totalEnrolments > 0 && (
+            <button onClick={exportCsv} className="btn-crimson text-xs" data-testid="students-export">
+              <Download size={12} /> Export CSV
+            </button>
+          )}
+        </div>
+      </div>
+
+      {withAnyone.length === 0 ? (
+        <div className="text-sm text-black/60">
+          No enrolments yet. A name appears here as soon as somebody signs up to a course.
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {withAnyone.map((c) => (
+            <div key={c.course_id} data-testid={`students-course-${c.course_id}`}>
+              <div className="flex items-baseline justify-between gap-4 flex-wrap border-b border-black/10 pb-2 mb-3">
+                <h3 className="font-serif font-bold text-lg">{c.title}</h3>
+                <div className="text-xs text-black/50">
+                  {c.learner_count} enrolled · {c.completed_count} finished
+                  {c.enrolled_base > 0 && ` · the course page shows ${c.enrolled_base + c.learner_count}`}
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-[10px] uppercase tracking-[0.2em] text-black/50">
+                      <th className="py-2 pr-4 font-bold">Name</th>
+                      <th className="py-2 pr-4 font-bold">Email</th>
+                      <th className="py-2 pr-4 font-bold">Progress</th>
+                      <th className="py-2 pr-4 font-bold">Enrolled</th>
+                      <th className="py-2 pr-4 font-bold">Last active</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {c.learners.map((p) => {
+                      const done = Boolean(p.completed_at);
+                      const pct = p.lesson_count
+                        ? Math.round((100 * p.lessons_passed) / p.lesson_count)
+                        : 0;
+                      return (
+                        <tr key={p.learner_id} className="border-t border-black/5 align-middle"
+                            data-testid={`students-row-${p.learner_id}`}>
+                          <td className="py-2.5 pr-4 font-medium">{p.name || <span className="text-black/30">—</span>}</td>
+                          <td className="py-2.5 pr-4">
+                            <a href={`mailto:${p.email}`} className="text-[var(--scale-crimson)] hover:underline break-all">
+                              {p.email}
+                            </a>
+                          </td>
+                          <td className="py-2.5 pr-4">
+                            <div className="flex items-center gap-2">
+                              <div className="w-20 h-1.5 bg-black/10 shrink-0" aria-hidden="true">
+                                <div
+                                  className={done ? "h-full bg-[var(--scale-gold)]" : "h-full bg-[var(--scale-crimson)]"}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="whitespace-nowrap text-black/60">
+                                {p.lessons_passed}/{p.lesson_count || "?"}
+                              </span>
+                              {done && (
+                                <span className="text-[10px] uppercase tracking-wider text-[var(--scale-gold)] font-bold whitespace-nowrap">
+                                  finished {shortDate(p.completed_at)}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2.5 pr-4 text-black/50 whitespace-nowrap">
+                            {shortDate(p.enrolled_at) || <span className="text-black/30">—</span>}
+                          </td>
+                          <td className="py-2.5 pr-4 text-black/50 whitespace-nowrap">
+                            {shortDate(p.last_active_at) || <span className="text-black/30">not started</span>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /* ---------------- Tally applications (the form behind /apply) ---------------
  * These responses live at Tally, not in our database, so this tab is a

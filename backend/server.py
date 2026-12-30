@@ -1914,6 +1914,74 @@ async def get_certificate(slug: str, learner: dict = Depends(get_current_learner
     return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 
+# ===================== Who is taking the courses =====================
+@api_router.get("/admin/enrollments")
+async def admin_list_enrollments(_admin: dict = Depends(require_admin)):
+    """Every learner enrolled in every course, with how far they have got.
+
+    The public course page shows `enrolled_base` + real sign-ups (see
+    _with_enrolled), which is the number for visitors. This is the other
+    view: the actual people, by name, for whoever is running the course.
+
+    Read in four queries and joined here rather than per course, since the
+    data layer has no joins and a per-course loop would be one query each.
+    """
+    courses = await db.courses.find({}, {"_id": 0}).to_list(500)
+    enrollments = await db.enrollments.find({}, {"_id": 0}).to_list(20000)
+    learners = await db.learners.find({}, {"_id": 0}).to_list(20000)
+    lessons = await db.lessons.find({}, {"_id": 0}).to_list(2000)
+
+    by_learner = {l["id"]: l for l in learners}
+    lessons_per_course: dict = {}
+    for lsn in lessons:
+        lessons_per_course.setdefault(lsn.get("course_id"), []).append(lsn)
+
+    rows_per_course: dict = {}
+    for enr in enrollments:
+        rows_per_course.setdefault(enr.get("course_id"), []).append(enr)
+
+    out = []
+    for course in sorted(courses, key=lambda c: c.get("order") or 0):
+        course_lessons = lessons_per_course.get(course["id"], [])
+        lesson_ids = [l["id"] for l in course_lessons]
+        people = []
+        for enr in rows_per_course.get(course["id"], []):
+            learner = by_learner.get(enr.get("learner_id"))
+            if not learner:
+                # A learner row deleted out from under its enrolment. Skip it
+                # rather than show a nameless line.
+                continue
+            progress = enr.get("progress") or {}
+            attempts = [p.get("last_attempt_at") for p in progress.values()
+                        if isinstance(p, dict) and p.get("last_attempt_at")]
+            people.append({
+                "learner_id": learner["id"],
+                "name": learner.get("name") or "",
+                "email": learner.get("email") or "",
+                "enrolled_at": enr.get("created_at"),
+                "lessons_passed": sum(1 for lid in lesson_ids
+                                      if (progress.get(lid) or {}).get("passed")),
+                "lesson_count": len(lesson_ids),
+                "completed_at": enr.get("completed_at"),
+                "last_active_at": max(attempts) if attempts else None,
+            })
+
+        # Newest first, and enrolments written before created_at existed last.
+        people.sort(key=lambda p: p["enrolled_at"] or "", reverse=True)
+        out.append({
+            "course_id": course["id"],
+            "title": course.get("title") or "Untitled course",
+            "slug": course.get("slug"),
+            "order": course.get("order") or 0,
+            "lesson_count": len(lesson_ids),
+            "enrolled_base": int(course.get("enrolled_base") or 0),
+            "learner_count": len(people),
+            "completed_count": sum(1 for p in people if p["completed_at"]),
+            "learners": people,
+        })
+    return out
+
+
 @api_router.get("/submissions")
 async def list_submissions(_admin: dict = Depends(require_admin)):
     items = await db.submissions.find({}, {"_id": 0}).sort("created_at", -1).to_list(2000)

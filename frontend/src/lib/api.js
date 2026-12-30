@@ -80,6 +80,11 @@ export const submissionsApi = {
   remove: (id) => api.delete(`/submissions/${id}`).then((r) => r.data),
 };
 
+// Who is enrolled in each course, by name. Admin only.
+export const enrollmentsApi = {
+  list: () => api.get("/admin/enrollments").then((r) => r.data),
+};
+
 // Responses to the Tally form behind /apply. Read back through our own
 // backend rather than from the browser, so the Tally API key stays server-side.
 export const tallyApi = {
